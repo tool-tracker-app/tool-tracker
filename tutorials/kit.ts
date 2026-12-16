@@ -1,15 +1,18 @@
+import { test } from '@playwright/test';
 import type { Browser, FrameLocator, Locator } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
-import { mkdir, rm } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { prepareVoices, voice } from './voice';
 import { signIn, type Person } from './world';
 
-const out = resolve('artifacts/tutorials');
+const out = resolve('artifacts/tutorials/Tool Tracker');
+const rehearsal = process.env.TUTORIAL_REHEARSAL === '1';
 const size = { width: 1600, height: 900 };
-const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
+const pause = (ms: number) => new Promise((done) => setTimeout(done, rehearsal ? Math.min(ms, 120) : ms));
 /** Where the app is shown: a phone in the hand, or the office computer. */
 export type Device = 'phone' | 'desk';
+export { returnDate as day } from '../e2e/support';
 const roles = { admin: 'Admin', manager: 'Manager', foreman: 'Foreman' };
 
 /**
@@ -40,7 +43,7 @@ const stage = (series: string, title: string) => `<!doctype html>
   body.phone .words { width: 860px; padding: 0 60px 0 140px; }
   body.phone h1 { font-size: 46px; margin: 14px 0 56px; }
   body.phone .meta { font-size: 20px; }
-  body.phone .step { font-size: 34px; margin-top: 12px; min-height: 180px; }
+  body.phone .step { font-size: 32px; margin-top: 12px; min-height: 180px; }
   body.phone .device { width: 406px; height: 860px; border-radius: 34px; padding: 8px; margin-left: 110px; }
   body.phone iframe, body.phone .cover { width: 390px; height: 844px; border-radius: 27px; }
   body.phone .cover { inset: 8px; }
@@ -51,7 +54,7 @@ const stage = (series: string, title: string) => `<!doctype html>
   body.desk .series { font-size: 15px; grid-column: 1; }
   body.desk h1 { font-size: 22px; grid-column: 1; grid-row: 2; margin-top: 6px; }
   body.desk .meta { font-size: 16px; grid-column: 2; grid-row: 1; min-height: 22px; }
-  body.desk .step { font-size: 26px; grid-column: 2; grid-row: 2; margin-top: 4px; }
+  body.desk .step { font-size: 24px; grid-column: 2; grid-row: 2; margin-top: 4px; }
   body.desk .device { width: 1400px; height: 760px; margin-top: 14px; border-radius: 10px; overflow: hidden;
     outline: 1px solid #2a303a; }
   body.desk iframe, body.desk .cover { width: 1400px; height: 760px; }
@@ -79,26 +82,34 @@ const stage = (series: string, title: string) => `<!doctype html>
 
 const narration = (starts: number[]) =>
   starts.map((at, index) => `[${index + 1}:a]adelay=${at}:all=1[v${index}]`).join(';') +
-  `;${starts.map((_, index) => `[v${index}]`).join('')}amix=inputs=${starts.length}:normalize=0[voice]`;
+  `;${starts.map((_, index) => `[v${index}]`).join('')}amix=inputs=${starts.length}:normalize=0,alimiter=limit=0.91:level=false[voice]`;
 
 export type Studio = Awaited<ReturnType<typeof studio>>;
 
 export async function studio(browser: Browser, file: string, series: string, title: string) {
   await mkdir(out, { recursive: true });
-  await prepareVoices();
-  const raw = resolve(out, 'raw', file);
-  await rm(raw, { recursive: true, force: true });
+  if (!rehearsal) await prepareVoices(test.info().file);
+  const raw = resolve(out, '..', 'raw', file);
+
   const context = await browser.newContext({
     baseURL: 'http://127.0.0.1:4173',
     viewport: size,
-    recordVideo: { dir: raw, size },
+    recordVideo: rehearsal ? undefined : { dir: raw, size },
     extraHTTPHeaders: { 'X-Real-IP': `tutorial-${crypto.randomUUID()}` },
+  });
+  // Keep the optional integration out of training, including the bottom of Settings.
+  await context.addInitScript(() => {
+    document.addEventListener('DOMContentLoaded', () => {
+      const style = document.createElement('style');
+      style.textContent = '.procore-settings { display:none!important }';
+      document.head.appendChild(style);
+    });
   });
   const page = await context.newPage();
   const started = Date.now();
-  const spoken: { path: string; at: number }[] = [];
+  const spoken: { path: string; at: number; end: number; text: string }[] = [];
   // A missing control should fail by name rather than run out the whole test's clock.
-  page.setDefaultTimeout(20_000);
+  page.setDefaultTimeout(rehearsal ? 4500 : 12000);
   await page.route('**/__studio', (route) =>
     route.fulfill({ contentType: 'text/html; charset=utf-8', body: stage(series, title) }),
   );
@@ -170,7 +181,11 @@ export async function studio(browser: Browser, file: string, series: string, tit
       if (who) await signIn(page.request, who);
       device = on;
       watching = label;
-      await page.evaluate((kind) => (document.body.className = kind), on);
+      await page.evaluate((kind) => {
+        document.body.className = kind;
+        document.getElementById('meta')!.textContent = '';
+        document.getElementById('step')!.textContent = '';
+      }, on);
       await load(path);
       await pause(who && steps ? 1500 : 900);
       await cover('', '', false);
@@ -179,7 +194,7 @@ export async function studio(browser: Browser, file: string, series: string, tit
     /** Show the next step, read it aloud, and let the sentence finish before anything moves. */
     async say(text: string) {
       steps += 1;
-      const clip = await voice(text);
+      const clip = rehearsal ? { path: '', seconds: 0 } : await voice(text);
       await page.evaluate(
         ([meta, step, hide]) => {
           document.getElementById('meta')!.innerHTML = meta as string;
@@ -188,7 +203,12 @@ export async function studio(browser: Browser, file: string, series: string, tit
         },
         [`${watching ? `<b>${watching}</b> · ` : ''}Step ${steps}`, text, device === 'phone'] as const,
       );
-      spoken.push({ path: clip.path, at: Date.now() - started + 250 });
+      const at = Date.now() - started + 250;
+      spoken.push({ path: clip.path, at, end: at + Math.round(clip.seconds * 1000), text });
+      const clipped = await page.evaluate(
+        () => document.getElementById('step')!.getBoundingClientRect().bottom > innerHeight + 1,
+      );
+      if (clipped) throw new Error('Caption overflows the stage: ' + text);
       await pause(250 + clip.seconds * 1000 + 450);
     },
     /** Glide the pointer to a control, press it, and let the result settle. */
@@ -202,7 +222,7 @@ export async function studio(browser: Browser, file: string, series: string, tit
       await press(false);
       await pause(250);
       if (replace) await target.press('ControlOrMeta+a');
-      await target.pressSequentially(text, { delay: 50 });
+      await target.pressSequentially(text, { delay: rehearsal ? 0 : 44 });
       await pause(450);
     },
     /** Open one of the app's dropdowns by its label and pick an option by its name. */
@@ -224,14 +244,23 @@ export async function studio(browser: Browser, file: string, series: string, tit
       await moveTo(target);
       await pause(hold);
     },
+    async fill(target: Locator, value: string) {
+      await moveTo(target);
+      await target.fill(value);
+      await pause(850);
+    },
     rest: pause,
     /** Stop recording and write the finished MP4 with its narration. */
     async finish() {
+      if (rehearsal) return context.close();
       await pause(1800);
       const video = page.video()!;
       await context.close();
       const webm = await video.path();
       const mp4 = resolve(out, `${file}.mp4`);
+      const stamp = (ms: number) => new Date(ms).toISOString().slice(11, 23);
+      const vtt = spoken.map(({ at, end, text }) => `${stamp(at)} --> ${stamp(end)}\n${text}`).join('\n\n');
+      await writeFile(resolve(out, file + '.vtt'), 'WEBVTT\n\n' + vtt + '\n');
       const made = spawnSync(
         'ffmpeg',
         [
@@ -239,7 +268,22 @@ export async function studio(browser: Browser, file: string, series: string, tit
           ...spoken.flatMap((clip) => ['-i', clip.path]),
           // Each sentence starts at the moment its step appeared on screen.
           ...['-filter_complex', narration(spoken.map((clip) => clip.at)), '-map', '0:v', '-map', '[voice]'],
-          ...['-c:v', 'libx264', '-crf', '20', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k'],
+          ...[
+            '-c:v',
+            'libx264',
+            '-threads',
+            '3',
+            '-preset',
+            'veryfast',
+            '-crf',
+            '18',
+            '-pix_fmt',
+            'yuv420p',
+            '-c:a',
+            'aac',
+            '-b:a',
+            '128k',
+          ],
           ...['-movflags', '+faststart', mp4],
         ],
         { encoding: 'utf8' },

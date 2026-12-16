@@ -1,0 +1,13 @@
+# Tool Tracker training
+
+Give the customer the contents of `artifacts/tutorials/Tool Tracker` together. Extract the ZIP before opening **Start here.html**. The player works offline in a browser with H.264 and AAC support. MP4 files also work individually, and the matching English WebVTT files can be imported with them. M3U8 playlists use relative paths.
+
+## Rebuild the library
+
+Use the same local backend, PostgreSQL and Playwright installation as the browser test suite, plus FFmpeg and FFprobe on PATH. The recorder runs real app flows against a temporary database and file-based inbox. The optional integration card is hidden in the recording browser only. The sample scanner uses a video made from the app’s own label sheet. The sample overdue date is set only in the temporary browser database.
+
+- Run `npm run tutorials` to build the app, record the 13 lessons, and generate the library. Narration uses the existing Gemini speech setup in `backend/.env`. Only the scripted narration is sent to the speech service. WAV clips in `artifacts/tutorials/voice` are reused for unchanged lines.
+- Run `npm run tutorials:verify` to test local video playback, cue counts, seeking, playlists and mobile layout with Chrome. Set `TUTORIAL_BROWSER=msedge` for Edge.
+- For one lesson, build first and run `node scripts/browser-suite.mjs -c tutorials/playwright.config.ts 13-reconciliation`. Use `TUTORIAL_REHEARSAL=1` for an accelerated check that skips narration and recording. Unset it before making a final recording.
+- Run `node tutorials/library.mjs` after any individual re-recording. This checks stream formats and caption timing before rebuilding the player and playlists. Keep each line of narration as a single string literal passed to `s.say` so it can be prepared before recording.
+- To create a handoff archive in PowerShell, run `Compress-Archive -LiteralPath 'artifacts/tutorials/Tool Tracker' -DestinationPath 'artifacts/tutorials/Tool Tracker Training.zip' -CompressionLevel Fastest -Force`. Only the assembled library belongs in the handoff. The other folders contain production assets and diagnostics.

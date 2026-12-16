@@ -8,6 +8,8 @@
     "preview": "vite preview",
     "api:generate": "openapi-typescript backend/contracts/openapi.json -o src/live/schema.d.ts && prettier --write src/live/schema.d.ts",
     "test:browser": "node scripts/browser-suite.mjs",
+    "tutorials": "npm run build && tsc -p tutorials/tsconfig.json && node scripts/browser-suite.mjs -c tutorials/playwright.config.ts --workers=4 && node tutorials/library.mjs",
+    "tutorials:verify": "node tutorials/verify.mjs",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.e2e.json",
     "test": "vitest",

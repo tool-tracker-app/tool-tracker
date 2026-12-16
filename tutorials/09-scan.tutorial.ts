@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { command, test } from '../e2e/support';
-import { studio } from './kit';
+import { studio, day } from './kit';
 import { camera } from './camera';
 import { signIn, upload, world, type Person } from './world';
 
@@ -51,7 +51,7 @@ function labelled(label: string, file: string, width: number, height: number) {
   return file;
 }
 
-test('5. Unit codes', async ({ browser }) => {
+test('9. Scanning and confirming tool codes', async ({ browser }) => {
   const demo = await world(browser);
   const { sam, dana, maria } = demo.people;
   const { base } = demo;
@@ -68,74 +68,38 @@ test('5. Unit codes', async ({ browser }) => {
       photo_id: (await upload(sam.request!, base, 'laser-level')).id,
     }),
   );
-  /** Maria asks for a unit and the office releases it, leaving a pickup for her to accept. */
-  const release = async (unit: { id: string }) => {
-    await command(maria.request!, `${base}/tools/${unit.id}/requests`, { request_key: crypto.randomUUID(), note: '' });
-    const open = (await (await dana.request!.get(`${base}/tool-requests?pending=true`)).json()).items;
-    const request = open.find((item: { asset_id: string }) => item.asset_id === unit.id);
-    await command(dana.request!, `${base}/tool-requests/${request.id}/approve`, {
-      expected_revision: request.revision,
-      note: '',
-    });
-  };
-
-  const s = await studio(browser, '05-unit-codes', 'Tool Tracker · For managers and foremen', 'Unit codes');
+  const models = (await (await sam.request!.get(base + '/tool-models')).json()).items;
+  const row = models.find((m: { id: string }) => m.id === model);
+  await command(sam.request!, base + '/tool-models/' + model + '/update', {
+    name,
+    expected_revision: row.revision,
+    manufacturer: row.manufacturer,
+    model_number: row.model_number,
+    category_id: row.category_id,
+    requires_unit_code: true,
+  });
+  const s = await studio(
+    browser,
+    '09-scanning-codes',
+    'Tool Tracker · For managers and foremen',
+    'Scanning and confirming codes',
+  );
   const { app } = s;
   const button = (label: string) => app.getByRole('button', { name: label, exact: true });
   const dialog = (label: string) => app.getByRole('dialog', { name: label, exact: true });
-  const nav = (label: string) =>
-    app.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: label, exact: true });
   const pickup = app.getByRole('article', { name: `${name} pending handoff`, exact: true });
   const review = dialog(`${name} transfer review`);
   const typed = review.getByLabel('Code on the tool', { exact: true });
   const accept = button('Accept — take custody');
   const openReview = async () => {
-    await s.open('/app/mine');
     await pickup.waitFor();
     await s.tap(pickup.getByRole('button', { name: 'Review and accept', exact: true }));
     await review.waitFor();
   };
 
-  await s.as(dana, 'desk', '/app/catalog', 'Manager, at the office');
-  await button(`Edit ${name}`).waitFor();
-  await s.say('Every tool has its own four-character code. For most tools it is only a line on the record.');
-  await s.say(
-    'Where a mix-up matters, you can require the code, so whoever receives the tool has to confirm they have the right one.',
-  );
-  await s.say('That is set per model. Dana opens the laser level in the catalog.');
-  await s.tap(button(`Edit ${name}`));
-  const edit = dialog('Edit model');
-  await s.tap(edit.getByRole('switch', { name: 'Require the code to accept' }));
-  await s.say(
-    'With the switch on, nobody can accept a laser level without its code. Models you leave off, like drill batteries, are accepted the way they always have been.',
-  );
-  await s.tap(edit.getByRole('button', { name: 'Save model', exact: true }));
-  await edit.waitFor({ state: 'hidden' });
-
   const codes: string[] = [];
   for (const unit of units) codes.push((await (await sam.request!.get(`${base}/tools/${unit.id}`)).json()).unit_code);
   const labels = printLabels(browser, sam, model, codes);
-
-  await s.say('Next, the labels. Open the model again and choose Print labels.');
-  await s.tap(button(`Edit ${name}`));
-  await s.tap(edit.getByRole('link', { name: 'Print labels for this model', exact: true }));
-  await app.getByRole('heading', { name: 'Labels', exact: true }).waitFor();
-  await s.say(
-    'Each label has the code and a QR code for it. Print them on sticker paper, or on plain paper and tape them on, and put one on each tool.',
-  );
-  await s.point(app.getByRole('img', { name: `QR code for ${codes[0]}`, exact: true }), 1200);
-  await s.point(button('Print'), 1200);
-
-  await s.tap(nav('Inventory'));
-  await app.getByRole('heading', { name: 'Inventory', exact: true }).waitFor();
-  await s.tap(app.getByRole('button', { name: new RegExp(`^Expand ${name}`) }));
-  await s.tap(app.getByRole('button', { name: new RegExp(`^Open ${name}`) }).first());
-  const details = dialog(`${name} details`);
-  await details.waitFor();
-  await s.say(
-    'The label is also on the tool’s record, for managers and for whoever is holding the tool. If you already number your tools, edit the tool and type your own code in its place.',
-  );
-  await s.point(details.locator('.unit-code-card'), 1600);
 
   const [, second, third] = await labels;
   labelled(second, resolve(props, 'scan.png'), 480, 854);
@@ -147,14 +111,16 @@ test('5. Unit codes', async ({ browser }) => {
   );
   const photo = labelled(third, resolve(props, 'photo.jpg'), 1200, 900);
 
-  await release(units[0]);
-  await s.as(maria, 'phone', '/app/mine', 'Foreman, picking up');
+  await demo.offer(sam, units[0], maria);
+  await s.as(maria, 'phone', '/app/mine', 'Receiving a transfer');
   await pickup.waitFor();
   await s.say(
-    'Maria is picking up a laser level. Accepting it asks her for the code, and the app does not show it to her. She has to read it off the tool in her hands.',
+    'Three laser levels, three different labels. When a transfer arrives, inspect the tool and confirm its code before accepting.',
   );
   await s.tap(pickup.getByRole('button', { name: 'Review and accept', exact: true }));
   await review.waitFor();
+  await s.say('Choose a return date. You’ll also need the code on the unit in your hands.');
+  await s.fill(review.getByLabel('Return by'), day(5));
   await s.point(review.getByText('Confirm the code on this tool', { exact: true }), 1300);
   await s.say('Suppose she grabbed the wrong laser level. She types the code she sees.');
   await s.type(typed, codes[1]);
@@ -166,19 +132,39 @@ test('5. Unit codes', async ({ browser }) => {
   await s.tap(accept);
   await review.waitFor({ state: 'hidden' });
 
-  await release(units[1]);
+  await s.say(
+    'When you request a coded tool from Checkout, identify it right on the request. This time, try the scanner.',
+  );
+  await s.open('/app/checkout/' + units[1].id + '?action=request');
+  const request = app.getByRole('form', { name: 'Action details' });
+  await s.fill(request.getByLabel('Return by'), day(5));
+  await s.say('Tap Scan label. Allow camera access and hold the whole square in view.');
+  await s.tap(request.getByRole('button', { name: 'Scan label', exact: true }));
+  await request.locator('input[name=unit_code]').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await request.locator('input[name=unit_code]').evaluate(async (el, code) => {
+    for (let i = 0; i < 150; i++) {
+      if ((el as HTMLInputElement).value === code) return;
+      await new Promise((done) => setTimeout(done, 100));
+    }
+    throw new Error('Scanner did not read the printed label');
+  }, codes[1]);
+  await s.say('Check the filled code against the label, then send your request.');
+  await s.tap(button('Request from Main warehouse'));
+  await request.waitFor({ state: 'hidden' });
+  await s.as(dana, 'desk', '/app/operations', 'Approving a coded request');
+  await s.tap(button('Review request for Rotary laser level'));
+  await dialog('Review Rotary laser level').getByText(codes[1]).waitFor();
+  await s.say(
+    'The warehouse sees the requested code. Dana checks the sticker and approves the request as she hands over the level.',
+  );
+  await s.tap(button('Approve'));
+  await demo.offer(sam, units[2], maria);
+  await s.as(maria, 'phone', '/app/mine', 'Receiving another transfer');
   await openReview();
-  await s.say('Typing is one way. The quicker way is Scan label, which opens the camera to read the QR code.');
-  await s.tap(review.getByRole('button', { name: 'Scan label', exact: true }));
-  await dialog("Scan the tool's label").waitFor({ state: 'hidden', timeout: 15_000 });
-  await s.rest(600);
-  await s.say('The scan fills in the code, and she accepts.');
-  await s.tap(accept);
-  await review.waitFor({ state: 'hidden' });
-
-  await release(units[2]);
-  await openReview();
-  await s.say('If she cannot scan or type, she can attach a photo that shows the code instead.');
+  await s.fill(review.getByLabel('Return by'), day(4));
+  await s.say(
+    'For a transfer, if you cannot scan or type, take a clear photo showing the code. This option is for handoffs only.',
+  );
   await s.attach(review.getByText('Photo of the code', { exact: true }), review.locator('input[type="file"]'), photo);
   await review.getByText('A manager will check this photo', { exact: false }).waitFor();
   await s.say('The app does not read the photo. It accepts the tool and leaves the photo for a manager to check.');
@@ -199,7 +185,7 @@ test('5. Unit codes', async ({ browser }) => {
   await s.point(byPhoto, 1200);
   await s.point(app.getByRole('link', { name: 'View photo', exact: true }), 1600);
   await s.say(
-    'That is unit codes: require them for the models where a mix-up matters, label those tools, and every handoff confirms the exact tool.',
+    'If a code does not match, stop and check the tool. Ask the sender to correct the transfer before accepting.',
   );
   await s.finish();
 });

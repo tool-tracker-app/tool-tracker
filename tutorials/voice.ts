@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 const dir = resolve('artifacts/tutorials/voice');
@@ -22,22 +22,23 @@ export async function voice(text: string): Promise<Clip> {
 }
 
 /**
- * Speak every step of every tutorial before any recording starts, so waiting on the speech
+ * Speak every step of this tutorial before any recording starts, so waiting on the speech
  * service never shows up as dead air in a video.
  */
-let ready: Promise<void> | undefined;
-export const prepareVoices = () => (ready ??= prepare());
-async function prepare() {
-  for (const file of (await readdir('tutorials')).filter((name) => name.endsWith('.tutorial.ts')).sort()) {
-    const source = await readFile(resolve('tutorials', file), 'utf8');
-    for (const [, text] of source.matchAll(/\.say\(\s*'((?:[^'\\]|\\.)*)'/g)) await voice(text);
-  }
+export async function prepareVoices(file: string) {
+  const source = await readFile(file, 'utf8');
+  for (const [, text] of source.matchAll(/\.say\(\s*'([^']+)'/g)) await voice(text);
 }
 
 async function apiKey() {
   // The browser suite runs the app with a placeholder key, so read the real one from the file.
-  const line = (await readFile('backend/.env', 'utf8')).split(/\r?\n/).find((item) => item.startsWith('GEMINI_API_KEY='));
-  const key = line?.slice('GEMINI_API_KEY='.length).trim().replace(/^["']|["']$/g, '');
+  const line = (await readFile('backend/.env', 'utf8'))
+    .split(/\r?\n/)
+    .find((item) => item.startsWith('GEMINI_API_KEY='));
+  const key = line
+    ?.slice('GEMINI_API_KEY='.length)
+    .trim()
+    .replace(/^["']|["']$/g, '');
   if (!key) throw new Error('Narration needs GEMINI_API_KEY in backend/.env.');
   return key;
 }

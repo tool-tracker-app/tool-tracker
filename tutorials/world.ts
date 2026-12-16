@@ -1,6 +1,6 @@
 import type { APIRequestContext, Browser } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { command, emailLink, password, signupCode } from '../e2e/support';
+import { command, emailLink, password, returnDate, signupCode } from '../e2e/support';
 
 export type Person = {
   name: string;
@@ -11,29 +11,100 @@ export type Person = {
   id?: string;
   request?: APIRequestContext;
 };
+let run = 0;
 const person = (name: string, role: Person['role']): Person => ({
   name,
   role,
-  email: `${name.toLowerCase().replace(' ', '.')}@example.com`,
+  email: `${name.toLowerCase().replace(' ', '.')}${name === 'Alex Rivera' ? '' : '+' + process.pid + '-' + run}@example.com`,
   password,
 });
 
 export const company = 'Nelson Electric';
 export const catalog = [
   { photo: 'hammer-drill', category: 'Drills', name: 'Hammer drill', manufacturer: 'Makita', model: 'XPH14', units: 3 },
-  { photo: 'impact-driver', category: 'Drills', name: 'Impact driver', manufacturer: 'Milwaukee', model: '2953', units: 3 },
-  { photo: 'reciprocating-saw', category: 'Saws', name: 'Reciprocating saw', manufacturer: 'DeWalt', model: 'DCS367', units: 2 },
-  { photo: 'band-saw', category: 'Saws', name: 'Portable band saw', manufacturer: 'Milwaukee', model: '2729', units: 2 },
-  { photo: 'laser-level', category: 'Layout', name: 'Rotary laser level', manufacturer: 'DeWalt', model: 'DW074', units: 2 },
-  { photo: 'conduit-bender', category: 'Conduit', name: 'Conduit bender', manufacturer: 'Klein', model: '56206', units: 3 },
-  { photo: 'knockout-punch', category: 'Conduit', name: 'Knockout punch set', manufacturer: 'Greenlee', model: '7238SB', units: 1 },
-  { photo: 'pipe-threader', category: 'Conduit', name: 'Pipe threader', manufacturer: 'Ridgid', model: '700', units: 1 },
-  { photo: 'cable-puller', category: 'Wire pulling', name: 'Cable puller', manufacturer: 'Greenlee', model: '6001', units: 1 },
+  {
+    photo: 'impact-driver',
+    category: 'Drills',
+    name: 'Impact driver',
+    manufacturer: 'Milwaukee',
+    model: '2953',
+    units: 3,
+  },
+  {
+    photo: 'reciprocating-saw',
+    category: 'Saws',
+    name: 'Reciprocating saw',
+    manufacturer: 'DeWalt',
+    model: 'DCS367',
+    units: 2,
+  },
+  {
+    photo: 'band-saw',
+    category: 'Saws',
+    name: 'Portable band saw',
+    manufacturer: 'Milwaukee',
+    model: '2729',
+    units: 2,
+  },
+  {
+    photo: 'laser-level',
+    category: 'Layout',
+    name: 'Rotary laser level',
+    manufacturer: 'DeWalt',
+    model: 'DW074',
+    units: 2,
+  },
+  {
+    photo: 'conduit-bender',
+    category: 'Conduit',
+    name: 'Conduit bender',
+    manufacturer: 'Klein',
+    model: '56206',
+    units: 3,
+  },
+  {
+    photo: 'knockout-punch',
+    category: 'Conduit',
+    name: 'Knockout punch set',
+    manufacturer: 'Greenlee',
+    model: '7238SB',
+    units: 1,
+  },
+  {
+    photo: 'pipe-threader',
+    category: 'Conduit',
+    name: 'Pipe threader',
+    manufacturer: 'Ridgid',
+    model: '700',
+    units: 1,
+  },
+  {
+    photo: 'cable-puller',
+    category: 'Wire pulling',
+    name: 'Cable puller',
+    manufacturer: 'Greenlee',
+    model: '6001',
+    units: 1,
+  },
   { photo: 'fish-tape', category: 'Wire pulling', name: 'Fish tape', manufacturer: 'Klein', model: '56331', units: 3 },
-  { photo: 'circuit-tracer', category: 'Testers', name: 'Circuit tracer', manufacturer: 'Ideal', model: '61-534', units: 1 },
+  {
+    photo: 'circuit-tracer',
+    category: 'Testers',
+    name: 'Circuit tracer',
+    manufacturer: 'Ideal',
+    model: '61-534',
+    units: 1,
+  },
   { photo: 'multimeter', category: 'Testers', name: 'Multimeter', manufacturer: 'Fluke', model: '87V', units: 3 },
   { photo: 'clamp-meter', category: 'Testers', name: 'Clamp meter', manufacturer: 'Fluke', model: '376', units: 2 },
-  { photo: 'extension-ladder', category: 'Access', name: 'Extension ladder', manufacturer: 'Werner', model: 'D6228', units: 2 },
+  {
+    photo: 'extension-ladder',
+    category: 'Access',
+    name: 'Extension ladder',
+    manufacturer: 'Werner',
+    model: 'D6228',
+    units: 2,
+  },
 ];
 /** Units of these tools are registered at the second warehouse instead of the main one. */
 const northYard = ['Extension ladder', 'Pipe threader', 'Cable puller'];
@@ -63,7 +134,7 @@ async function newOwner(browser: Browser, who: Person) {
     name: company,
     preferred_name: who.name,
     signup_code: '',
-    starter_catalog: false,
+    starter_catalog: who.email === 'admin@example.com',
   });
   who.request = request;
   return { request, base: `/api/companies/${made.id}` };
@@ -74,17 +145,14 @@ let empty: Promise<{ owner: Person; base: string }> | undefined;
 export const fresh = (browser: Browser) =>
   (empty ??= (async () => {
     const owner = person('Sam Carter', 'admin');
-    owner.email = 'sam@example.com';
+    owner.email = 'admin@example.com';
     const { base } = await newOwner(browser, owner);
     return { owner, base };
   })());
 
-type World = Awaited<ReturnType<typeof build>>;
-let made: Promise<World> | undefined;
-/** One busy demo company shared by the tutorials in a run: people, stock, jobs and work in flight. */
-export const world = (browser: Browser) => (made ??= build(browser));
-
-async function build(browser: Browser) {
+/** Each tutorial starts in its own independent copy of the same company. */
+export async function world(browser: Browser, inviteAlex = false) {
+  run++;
   const sam = person('Sam Carter', 'admin');
   const people = {
     sam,
@@ -129,24 +197,22 @@ async function build(browser: Browser) {
     }
   }
 
-  const invitations: Record<string, { token: string }> = {};
   for (const who of Object.values(people).filter((item) => item !== sam)) {
+    if (who === people.alex && !inviteAlex) continue;
     const invitation = await command(owner, `${base}/invitations`, {
       email: who.email,
       preferred_name: who.name,
       role: who.role,
     });
-    invitations[who.email] = invitation;
+
     if (who === people.alex) continue;
     who.request = await api(browser);
-    await command(who.request, '/api/auth/signup', {
-      email: who.email,
+    const session = await command(who.request, '/api/auth/invitation-signup', {
       name: who.name,
-      invitation_token: invitation.token,
+      token: invitation.token,
+      password,
     });
-    const link = new URL(await emailLink(who.email, '/verify-email'), 'http://localhost');
-    await command(who.request, '/api/auth/verify-signup', { token: link.searchParams.get('token'), password });
-    who.id = (await command(who.request, '/api/invitations/accept', { token: invitation.token })).id;
+    who.id = session.memberships[0].membership_id;
   }
 
   const jobs: Record<string, { id: string }> = {};
@@ -179,7 +245,10 @@ async function build(browser: Browser) {
   /** Hand a tool from wherever it is to a person, who accepts it. */
   async function give(from: Person, asset: Asset, to: Person, note = '') {
     const handoff = await offer(from, asset, to, note);
-    await command(to.request!, `${base}/handoffs/${handoff.id}/accept`, { expected_revision: handoff.revision });
+    await command(to.request!, `${base}/handoffs/${handoff.id}/accept`, {
+      expected_revision: handoff.revision,
+      expected_return_on: returnDate(7),
+    });
   }
   /** Put someone on a job's crew. */
   async function assign(job: string, who: Person) {

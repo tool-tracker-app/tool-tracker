@@ -2,9 +2,14 @@ import { test } from '../e2e/support';
 import { studio } from './kit';
 import { world } from './world';
 
-test('3. Running the office', async ({ browser }) => {
+test('4. Getting started as a manager', async ({ browser }) => {
   const demo = await world(browser);
-  const s = await studio(browser, '03-running-the-office', 'Tool Tracker · For managers', 'Running the office');
+  const s = await studio(
+    browser,
+    '04-manager-quick-start',
+    'Tool Tracker · For managers',
+    'Getting started as a manager',
+  );
   const { app } = s;
   const button = (name: string) => app.getByRole('button', { name, exact: true });
   const nav = (name: string) =>
@@ -14,10 +19,12 @@ test('3. Running the office', async ({ browser }) => {
   await s.as(demo.people.dana, 'desk', '/app/operations');
   await app.getByRole('heading', { name: 'Queue', exact: true }).waitFor();
   await s.say('A manager’s day starts in the Queue. It lists everything that is waiting on the office.');
-  await s.say('Tom has asked for a band saw. Read his note, then release the tool to him or decline.');
-  await s.point(button('Review request for Portable band saw'), 900);
-  await s.tap(button('Release request for Portable band saw'));
-  await button('Release request for Portable band saw').waitFor({ state: 'hidden' });
+  await s.say(
+    'Tom has asked for a band saw. Open his request to check the note and decide whether to approve or decline.',
+  );
+  await s.tap(button('Review request for Portable band saw'));
+  await s.say('Approve when you hand it over. Tom becomes responsible for the saw immediately.');
+  await s.tap(button('Approve'));
   await s.say('Chris is returning a ladder to the North yard. Accept the return once the ladder is actually back.');
   await s.tap(button('Review return for Extension ladder'));
   await s.tap(dialog('Review Extension ladder').getByRole('button', { name: 'Accept return', exact: true }));
@@ -28,14 +35,8 @@ test('3. Running the office', async ({ browser }) => {
   const saw = dialog('Reciprocating saw details');
   await saw.waitFor();
   await s.point(saw.getByRole('region', { name: 'Open reports', exact: true }), 1400);
-  await s.say('The report stays on the tool until someone deals with it. Once the saw is repaired, record the service.');
-  await s.tap(saw.getByRole('button', { name: 'Record service', exact: true }));
-  const service = dialog('Record service for Reciprocating saw');
-  await s.choose('Condition', /^Serviceable/, service);
-  await s.type(service.getByLabel('Work performed'), 'Replaced the blade clamp');
-  await s.tap(service.getByRole('button', { name: 'Save service record', exact: true }));
-  await service.waitFor({ state: 'hidden' });
-  await s.say('Saving it as serviceable closes the damage report and adds the repair to the timeline.');
+  await s.say('Check the open report before sending a tool out. Scroll down to the timeline for the full history.');
+  await s.point(saw.getByRole('region', { name: 'Timeline' }));
   await s.tap(saw.getByRole('button', { name: 'Close tool details', exact: true }));
 
   await s.say('Inventory answers the question you get asked most: where is it, and who has it?');
@@ -55,13 +56,6 @@ test('3. Running the office', async ({ browser }) => {
   const job = dialog('Library wiring');
   await s.tap(job.getByRole('tab', { name: 'Tools', exact: true }));
   await s.rest(1300);
-  await s.say('To change a crew, go to People, choose Edit people, tick the names and save.');
-  await s.tap(job.getByRole('tab', { name: 'People', exact: true }));
-  await s.tap(job.getByRole('button', { name: 'Edit people', exact: true }));
-  const crew = dialog('People on Library wiring');
-  await s.tap(crew.getByRole('checkbox', { name: 'Priya Patel', exact: true }));
-  await s.tap(crew.getByRole('button', { name: 'Save', exact: true }));
-  await crew.waitFor({ state: 'hidden' });
   await s.tap(job.getByRole('button', { name: 'Close dialog', exact: true }));
 
   await s.say('Foremen shows each person, the jobs they are on, and how many tools they are carrying.');
