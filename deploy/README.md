@@ -2,11 +2,11 @@
 
 One Ubuntu 24.04 Droplet runs Nginx, Gunicorn, the activity worker, PostgreSQL 17 and a private Mailpit test inbox. Nginx serves the frontend and proxies `/api` on the same trusted HTTPS IP origin. The application container runs as a non-root user. Real mail goes through Brevo once its key is set (see below).
 
+> Legacy testing only. Keep this workflow disabled. Its YAML still triggers on pushes to main and its reset input can destroy data. Use the [production plan](production/README.md) for the live app. The remaining notes are historical.
+
 ## Deployment pipeline
 
-The project is trunk-based: short-lived branches merge to `main` through PRs, and deploying is a separate step. The quality workflow runs on every PR and every push to `main`. `deploy-test.yml` runs only when started by hand (Actions → Deploy testing environment → Run workflow, or `gh workflow run deploy-test.yml --ref main`), and only from `main`. Its `reset_database` option erases the testing data and reseeds it, after a backup. Use it when a migration cannot apply to the existing test data. The deploy calls the reusable quality workflow: PostgreSQL migrations/schema/contracts, backend regressions, repeatable seeding, frontend checks/build and the complete browser suite.
-
-Only a successful gate can build and transfer a release. BuildKit mounts the read-only CleanForce key during dependency installation. The final image contains the backend, installed dependencies and built frontend. Keys, environment files, local uploads and artifacts are excluded from its context. Images transfer over pinned SSH; private dependencies are not published to a public registry or GitHub artifact.
+The testing workflow has separate deployment credentials and reset semantics. The public CleanForce pin no longer requires a key for API quality or Docker builds. The legacy testing workflow still references one.
 
 Repository configuration:
 

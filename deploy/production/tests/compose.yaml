@@ -1,0 +1,33 @@
+# Disposable fixture only. Name and paths come from a private temporary directory.
+name: ${PROJECT}
+x-app: &app
+  image: ${PROJECT}:prod-local
+  platform: linux/amd64
+  pull_policy: never
+  env_file: [app.env]
+  volumes:
+    - ./media:/data/media
+services:
+  db:
+    image: postgres:17-alpine
+    platform: linux/amd64
+    pull_policy: never
+    env_file: [db.env]
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "admin", "-d", "postgres"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+  api:
+    <<: *app
+    ports:
+      - "127.0.0.1:${PORT}:8000"
+  worker:
+    <<: *app
+    command: [python, manage.py, run_platform_worker]
+    healthcheck:
+      disable: true
+volumes:
+  database:
