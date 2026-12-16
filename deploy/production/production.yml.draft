@@ -15,7 +15,11 @@ permissions:
 
 jobs:
   quality:
-    if: github.repository == 'thetooltrackerapp/tool-tracker' && github.ref == 'refs/heads/main'
+    if: >-
+      github.repository == 'tool-tracker-app/tool-tracker' &&
+      github.repository_id == '1341905385' &&
+      github.repository_owner_id == '369943012' &&
+      github.ref == 'refs/heads/main'
     uses: ./.github/workflows/api-quality.yml
 
   prepare:
@@ -34,7 +38,7 @@ jobs:
           set -euo pipefail
           head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
           if [[ "$head" == "$GITHUB_SHA" ]]; then echo 'eligible=true' >> "$GITHUB_OUTPUT"; fi
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         if: steps.gate.outputs.eligible != 'true'
         with:
           persist-credentials: false
@@ -42,10 +46,9 @@ jobs:
         if: steps.gate.outputs.eligible != 'true'
         run: |
           set -euo pipefail
-          docker buildx build --platform linux/amd64 --provenance=false --load \
-            --build-arg "RELEASE_SHA=$GITHUB_SHA" -t "tool-tracker:release-$GITHUB_SHA" .
-          docker run --rm --network none "tool-tracker:release-$GITHUB_SHA" \
-            sh -ec 'test -s /app/web/index.html && test -s /app/web/sw.js && python -c "import django, backend_platform"'
+          bash deploy/production/build-image.sh "$GITHUB_SHA"
+          docker pull --platform linux/amd64 postgres:17-alpine
+          bash deploy/production/check-image.sh "$GITHUB_SHA"
 
   release:
     needs: prepare
@@ -57,17 +60,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 100
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
       - name: Package the exact commit on an isolated runner
         run: |
           set -euo pipefail
           image="tool-tracker:release-$GITHUB_SHA"
-          docker buildx build --platform linux/amd64 --provenance=false --load \
-            --build-arg "RELEASE_SHA=$GITHUB_SHA" -t "$image" .
-          docker run --rm --network none "$image" \
-            sh -ec 'test -s /app/web/index.html && test -s /app/web/sw.js && python -c "import django, backend_platform"'
+          bash deploy/production/build-image.sh "$GITHUB_SHA"
+          docker pull --platform linux/amd64 postgres:17-alpine
+          bash deploy/production/check-image.sh "$GITHUB_SHA"
           docker save "$image" | gzip -1 > "$RUNNER_TEMP/release.gz"
       - name: Recheck current trunk immediately before transfer
         id: current
@@ -85,8 +87,8 @@ jobs:
           HOSTS: ${{ secrets.PRODUCTION_DEPLOY_KNOWN_HOSTS }}
         run: |
           set -euo pipefail
-          [[ $HOST =~ ^[a-z0-9][a-z0-9.-]+$ && $GITHUB_SHA =~ ^[0-9a-f]{40}$ ]]
-          [[ $GITHUB_RUN_NUMBER =~ ^[1-9][0-9]{0,11}$ && -n $KEY && -n $HOSTS ]]
+          [[ $HOST =~ ^[a-z0-9][a-z0-9.-]+$ && $GITHUB_SHA =~ ^[0-9a-f]{40}$ ]] || exit 1
+          [[ $GITHUB_RUN_NUMBER =~ ^[1-9][0-9]{0,11}$ && -n $KEY && -n $HOSTS ]] || exit 1
           umask 077
           temp=$(mktemp -d)
           trap 'rm -rf -- "$temp"' EXIT

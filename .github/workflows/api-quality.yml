@@ -120,6 +120,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      - name: Verify build exclusions and image identity checks
+        run: bash deploy/production/tests/context.sh
       - name: Build only committed application inputs
         run: bash deploy/production/build-image.sh "$GITHUB_SHA"
       - name: Exercise the image on an isolated network

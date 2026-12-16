@@ -27,6 +27,23 @@ Check the app over public HTTPS as well as the host's local origin checks. If a
 newer push overtook the release, verify the newest run. Don't cancel an active
 migration or infer failure from a disconnected client.
 
+## Current image checks
+
+On pull requests, main pushes and manual API quality runs, the hosted runner
+builds the exact checked-out commit after the quality suite passes. It verifies
+the image revision, static files, fresh migrations, database constraints,
+OpenAPI, API health and worker startup with an isolated PostgreSQL instance.
+The check uses no deployment credentials and publishes no images or ports.
+Codex can repeat the same checks locally with approved build inputs and a
+local PostgreSQL 17 Alpine image.
+
+```sh
+bash deploy/production/tests/context.sh
+sha=$(git rev-parse HEAD)
+bash deploy/production/build-image.sh "$sha"
+bash deploy/production/check-image.sh "$sha"
+```
+
 ## Rehearse without production access
 
 From the repository root, on a non-root account with Python 3.11+, local OpenSSH,
