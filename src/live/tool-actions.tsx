@@ -112,7 +112,7 @@ const actionTitles: Record<string, (t: Model<'AssetView'>) => string> = {
   damage: () => 'Report damage',
   missing: () => 'Report loss',
   found: () => 'Mark found',
-  extend: () => 'Ask for more time',
+  extend: () => 'Extend return date',
 };
 
 /** The demo's `detail-action-panel` for the action chosen in the sheet. */
@@ -164,9 +164,7 @@ export function WorkerActionPanel({ state, asset: t, permissions: p }: Props) {
   }
   if (kind === 'extend') {
     if (t.holder_membership_id !== c.membership_id)
-      return message(<p className="detail-action-error">Only the person holding the tool can ask for more time.</p>);
-    if (t.pending_extension_until)
-      return message(<p className="detail-action-notice">You already asked for more time.</p>);
+      return message(<p className="detail-action-error">Only the current holder can extend the return date.</p>);
     return <ExtendPanel state={state} asset={t} permissions={p} title={title} />;
   }
   if (kind === 'found') {
@@ -252,14 +250,17 @@ function RequestPanel({ state, asset: t, title }: PanelProps) {
   );
 }
 
-/** The holder asks to keep the tool past its due date; a manager of its warehouse decides. */
+/** A later date takes effect on save. The warehouse sees it in the Queue. */
 function ExtendPanel({ state, asset: t, title }: PanelProps) {
   const { c, setAction } = state;
+  const today = new Date().toISOString().slice(0, 10);
+  const earliest =
+    t.due_on && t.due_on >= today ? new Date(Date.parse(t.due_on) + 86_400_000).toISOString().slice(0, 10) : today;
   return (
     <CommandForm
       className="detail-action-panel"
       label="Action details"
-      submitLabel="Ask for more time"
+      submitLabel="Save return date"
       onDone={() => setAction('')}
       submit={(form) =>
         api.POST('/api/companies/{company_id}/tools/{asset_id}/extensions', {
@@ -271,13 +272,20 @@ function ExtendPanel({ state, asset: t, title }: PanelProps) {
       <PanelHeading title={title} onClose={() => setAction('')} />
       <Field
         className="detail-action-field"
-        label="Keep it until"
+        label="New return date"
+        hint="This updates the date immediately and notifies the office."
         name="until"
         type="date"
-        min={t.due_on && t.due_on >= dateInput(1) ? t.due_on : dateInput(1)}
+        min={earliest}
         required
       />
-      <TextArea className="detail-action-field" label="Why?" name="note" maxLength={2000} rows={2} />
+      <TextArea
+        className="detail-action-field"
+        label="Note for the office (optional)"
+        name="note"
+        maxLength={2000}
+        rows={2}
+      />
     </CommandForm>
   );
 }
@@ -356,13 +364,11 @@ export function WorkerToolNotices({ state, asset: t }: Omit<Props, 'permissions'
       {holds && t.due_on && (
         <p className={t.overdue ? 'detail-action-error' : 'detail-action-notice'} role="status">
           {t.overdue ? `Overdue: it was due back ${calendarDate(t.due_on)}. ` : `Due back ${calendarDate(t.due_on)}. `}
-          {t.pending_extension_until ? (
-            `You asked to keep it until ${calendarDate(t.pending_extension_until)}; waiting for a manager.`
-          ) : action !== 'extend' ? (
+          {action !== 'extend' && (
             <button type="button" className="text-button" onClick={() => setAction('extend')}>
-              Ask for more time
+              Extend return date
             </button>
-          ) : null}
+          )}
         </p>
       )}
       {t.pending_handoff_id && (

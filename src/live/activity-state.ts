@@ -2,6 +2,7 @@ import { useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, result, type Model } from './client';
 import { collect } from './data';
+import { calendarDate } from './format';
 import { useListLocation } from './list-location';
 import { useCompany } from './session';
 import { activityKind, activityTitle, metaText } from './activity-presentation';
@@ -103,11 +104,12 @@ export function useActivityState() {
     const assetId = metaText(event.metadata, 'asset_id');
     const asset = assetId ? assetById.get(assetId) : undefined;
     const warehouseId = metaText(event.metadata, 'warehouse_id');
+    const extendedTo = event.event_key === 'equipment.return.extended' && metaText(event.metadata, 'due_on');
     return {
       id: event.id,
       occurredAt: event.occurred_at,
       actor: event.effective_name ?? 'System',
-      action: activityTitle(event.event_key),
+      action: extendedTo ? `Return date extended to ${calendarDate(extendedTo)}` : activityTitle(event.event_key),
       kind: activityKind(event.event_key),
       assetId: c.can('tools.read') ? assetId : undefined,
       toolName: asset?.name,

@@ -1853,6 +1853,58 @@
         "title": "ExtensionInput",
         "type": "object"
       },
+      "ExtensionNotice": {
+        "properties": {
+          "asset_id": {
+            "format": "uuid",
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "changed_at": {
+            "format": "date-time",
+            "title": "Changed At",
+            "type": "string"
+          },
+          "due_on": {
+            "format": "date",
+            "title": "Due On",
+            "type": "string"
+          },
+          "holder_name": {
+            "title": "Holder Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "unit_code": {
+            "title": "Unit Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "asset_id",
+          "name",
+          "unit_code",
+          "holder_name",
+          "due_on",
+          "changed_at",
+          "note"
+        ],
+        "title": "ExtensionNotice",
+        "type": "object"
+      },
       "ExtensionRequest": {
         "properties": {
           "asset_id": {
@@ -5253,6 +5305,13 @@
       },
       "ReturnsDue": {
         "properties": {
+          "extension_notices": {
+            "items": {
+              "$ref": "#/components/schemas/ExtensionNotice"
+            },
+            "title": "Extension Notices",
+            "type": "array"
+          },
           "extensions": {
             "items": {
               "$ref": "#/components/schemas/ExtensionRequest"
@@ -5269,6 +5328,7 @@
           }
         },
         "required": [
+          "extension_notices",
           "overdue",
           "extensions"
         ],

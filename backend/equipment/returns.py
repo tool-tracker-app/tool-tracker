@@ -1,9 +1,6 @@
-"""Return dates: when a person holding a tool said they'd bring it back, and asking for longer.
+"""A holder can extend their own due date immediately. The office sees a notice."""
 
-A checkout request names an expected return date, and approval makes it the custody's due
-date. Past it, the tool is overdue, and managers see it on the Queue. A holder can ask to
-keep the tool longer; a manager of its warehouse approves the new date or declines.
-"""
+from datetime import timedelta
 
 from backend_platform.api import conflict, forbidden, not_found
 from django.db import transaction
@@ -20,33 +17,46 @@ from .models import CustodyPeriod, ReturnExtension, WarehouseRoleGrant
 
 
 @transaction.atomic
-def request_extension(identity, company_id, asset_id, data):
+def extend_return(identity, company_id, asset_id, data):
     member = authorize_write(identity, company_id, "tools.read")
     asset = lock_asset(company_id, asset_id)
     custody = current_custody(asset)
     if custody.holder_membership_id != member.pk:
-        raise forbidden("Only the person holding the tool can ask to keep it longer.")
-    if data.requested_until <= timezone.localdate():
-        raise conflict("Pick a date after today.", code="return_date_past")
+        raise forbidden("Only the current holder can extend the return date.")
+    if data.requested_until < timezone.localdate():
+        raise conflict("Pick today or a later date.", code="return_date_past")
     if custody.due_on and data.requested_until <= custody.due_on:
         raise conflict("Pick a date after the current due date.", code="return_date_not_later")
-    if ReturnExtension.objects.filter(custody=custody, status="pending").exists():
-        raise conflict("You already asked for more time.", code="extension_pending")
+    previous = custody.due_on
+    now = timezone.now()
+    # A holder saving a date supersedes any outstanding pre-upgrade request.
+    ReturnExtension.objects.filter(custody=custody, status="pending").update(
+        status="cancelled", decided_at=now
+    )
+    custody.due_on = data.requested_until
+    custody.save(update_fields=["due_on"])
     extension = ReturnExtension.objects.create(
         company_id=company_id,
         custody=custody,
         requested_by=member,
         requested_until=data.requested_until,
         note=data.note.strip(),
+        # Use the existing completed state without attributing a decision to a manager.
+        status="approved",
+        decided_at=now,
     )
     asset.revision += 1
     asset.save(update_fields=["revision"])
     record_company_event(
         identity,
         company_id,
-        "equipment.return.extension_requested",
+        "equipment.return.extended",
         extension,
-        metadata=asset_event_metadata(asset, requested_until=str(data.requested_until)),
+        metadata=asset_event_metadata(
+            asset,
+            previous_due_on=previous.isoformat() if previous else None,
+            due_on=custody.due_on.isoformat(),
+        ),
     )
     return extension
 
@@ -97,22 +107,33 @@ def decide_extension(identity, company_id, extension_id, action, data):
 
 
 def returns_due(identity, company_id):
-    """Overdue tools and open extension requests for the warehouses the viewer manages."""
+    """Scope overdue tools and recent extension notices to the viewer’s warehouses."""
     member = require_member(identity, company_id, "tools.read")
-    open_custody = CustodyPeriod.objects.filter(
-        company_id=company_id, ends_at__isnull=True, holder_membership__isnull=False
-    )
+    visible = CustodyPeriod.objects.filter(company_id=company_id, holder_membership__isnull=False)
     if "tools.manage" not in capabilities(member):
         managed = WarehouseRoleGrant.objects.filter(
             membership=member, revoked_at__isnull=True
         ).values("warehouse_id")
-        open_custody = open_custody.filter(asset__responsible_warehouse_id__in=managed)
+        visible = visible.filter(asset__responsible_warehouse_id__in=managed)
+    open_custody = visible.filter(ends_at__isnull=True)
     today = timezone.localdate()
     overdue = (
         open_custody.filter(due_on__lt=today)
         .select_related("asset__tool_model", "holder_membership__person")
         .order_by("due_on")
     )
+    notices = (
+        ReturnExtension.objects.filter(
+            company_id=company_id,
+            custody__in=visible.values("pk"),
+            status="approved",
+            decided_by__isnull=True,
+            decided_at__gte=timezone.now() - timedelta(days=7),
+        )
+        .select_related("custody__asset__tool_model", "requested_by__person")
+        .order_by("-decided_at", "-pk")[:20]
+    )
+    # Keep old clients' approval list separate from informational notices.
     extensions = (
         ReturnExtension.objects.filter(status="pending", custody__in=open_custody.values("pk"))
         .select_related("custody__asset__tool_model", "requested_by__person")
@@ -129,6 +150,19 @@ def returns_due(identity, company_id):
                 "days_overdue": (today - period.due_on).days,
             }
             for period in overdue
+        ],
+        "extension_notices": [
+            {
+                "id": item.id,
+                "asset_id": item.custody.asset_id,
+                "name": item.custody.asset.tool_model.name,
+                "unit_code": item.custody.asset.unit_code,
+                "holder_name": item.requested_by.person.preferred_name,
+                "due_on": item.requested_until,
+                "changed_at": item.decided_at,
+                "note": item.note,
+            }
+            for item in notices
         ],
         "extensions": [
             {

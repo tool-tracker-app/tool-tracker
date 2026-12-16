@@ -247,7 +247,19 @@ class ExtensionRequest(Schema):
     revision: int
 
 
+class ExtensionNotice(Schema):
+    id: UUID
+    asset_id: UUID
+    name: str
+    unit_code: str
+    holder_name: str
+    due_on: date
+    changed_at: datetime
+    note: str
+
+
 class ReturnsDue(Schema):
+    extension_notices: list[ExtensionNotice]
     overdue: list[OverdueTool]
     extensions: list[ExtensionRequest]
 
@@ -598,7 +610,7 @@ def tool_recover(request: HttpRequest, company_id: UUID, asset_id: UUID, data: R
 
 @csrf_protect
 def extension_request(request: HttpRequest, company_id: UUID, asset_id: UUID, data: ExtensionInput):
-    result = returns.request_extension(current_identity(request), company_id, asset_id, data)
+    result = returns.extend_return(current_identity(request), company_id, asset_id, data)
     return Status(201, ExtensionView.model_validate(result))
 
 

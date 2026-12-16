@@ -19,6 +19,7 @@ const titles: Record<string, string> = {
   'equipment.incident.reported': 'Problem reported',
   'equipment.incident.found': 'Missing tool found',
   'equipment.reconciliation.taken_back': 'Taken back into the warehouse',
+  'equipment.return.extended': 'Return date extended',
   'equipment.return.extension_requested': 'More time requested',
   'equipment.return.extension_approved': 'More time approved',
   'equipment.return.extension_declined': 'More time declined',
@@ -64,7 +65,12 @@ export const activityTitle = (key: string) => titles[key] ?? sentence(key.split(
 export type ActivityKind = 'custody' | 'request' | 'flag' | 'admin';
 
 export function activityKind(key: string): ActivityKind {
-  if (key.startsWith('equipment.handoff.') || key.startsWith('equipment.reconciliation.')) return 'custody';
+  if (
+    key === 'equipment.return.extended' ||
+    key.startsWith('equipment.handoff.') ||
+    key.startsWith('equipment.reconciliation.')
+  )
+    return 'custody';
   if (key === 'equipment.tool.requested' || key.startsWith('equipment.request.')) return 'request';
   if (key.startsWith('equipment.incident.') || key === 'equipment.asset.serviced') return 'flag';
   if (key.startsWith('equipment.asset.lifecycle')) return 'flag';

@@ -115,7 +115,7 @@ class AssetIncident(CompanyRecord):
 
 
 class ReturnExtension(CompanyRecord):
-    """A holder asking to keep a tool past its due date; a manager of its warehouse decides."""
+    """A holder’s return date change or a historical request for warehouse approval."""
 
     custody = models.ForeignKey("equipment.CustodyPeriod", on_delete=models.PROTECT)
     requested_by = models.ForeignKey("companies.CompanyMembership", on_delete=models.PROTECT)

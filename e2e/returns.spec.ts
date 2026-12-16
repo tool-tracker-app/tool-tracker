@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
-import { command, fillReturnDate, invitedMember, workspace, test } from './support';
+import { command, fillReturnDate, invitedMember, returnDate, workspace, test } from './support';
 
-test('a checkout names its return date, and the holder asks a manager for more time', async ({ page, browser }) => {
+test('the holder extends a return date immediately and the office sees a notification', async ({ page, browser }) => {
   const fixture = await workspace(page);
   const workerContext = await browser.newContext({
     baseURL: 'http://127.0.0.1:4173',
@@ -21,30 +21,29 @@ test('a checkout names its return date, and the holder asks a manager for more t
     });
     expect((await (await page.request.get(`${fixture.base}/tools/${fixture.asset.id}`)).json()).due_on).toBe(due);
 
-    // The holder sees when it's due and asks to keep it longer.
     await worker.goto(`/app/mine/${fixture.asset.id}`);
-    await expect(worker.getByRole('status').filter({ hasText: 'Due back' })).toBeVisible();
-    await worker.getByRole('button', { name: 'Ask for more time', exact: true }).click();
-    const later = new Date();
-    later.setDate(later.getDate() + 9);
-    const until = [later.getFullYear(), later.getMonth() + 1, later.getDate()]
-      .map((part) => String(part).padStart(2, '0'))
-      .join('-');
+    const status = worker.getByRole('status').filter({ hasText: 'Due back' });
+    await expect(status).toBeVisible();
+    await worker.getByRole('button', { name: 'Extend return date' }).click();
+    const until = returnDate(9);
     const form = worker.getByRole('form', { name: 'Action details', exact: true });
-    await form.getByLabel('Keep it until').fill(until);
-    await form.getByLabel('Why?').fill('The job ran long');
-    await form.getByRole('button', { name: 'Ask for more time', exact: true }).click();
+    await expect(form.getByLabel('New return date')).toHaveAttribute('min', returnDate(3));
+    await form.getByLabel('New return date').fill(until);
+    await form.getByLabel('Note for the office').fill('The job ran long');
+    await form.getByRole('button', { name: 'Save return date' }).click();
     await expect(form).toHaveCount(0);
-    await expect(worker.getByText('waiting for a manager', { exact: false })).toBeVisible();
-    await worker.screenshot({ path: 'artifacts/browser-results/returns-asked.png' });
-
-    // The manager decides on the Queue.
-    await page.goto('/app/operations');
-    const asking = page.getByRole('region', { name: 'Asking for more time', exact: true });
-    await expect(asking).toContainText('The job ran long');
-    await asking.getByRole('button', { name: 'Approve more time for Hammer drill', exact: true }).click();
-    await expect(asking).toHaveCount(0);
+    await expect(status.getByRole('button', { name: 'Extend return date' })).toBeVisible();
     expect((await (await page.request.get(`${fixture.base}/tools/${fixture.asset.id}`)).json()).due_on).toBe(until);
+
+    await page.goto('/app/operations');
+    const notices = page.getByRole('region', { name: 'Return dates extended', exact: true });
+    await expect(notices).toContainText('Field operator extended the Hammer drill');
+    await expect(notices).toContainText('The job ran long');
+    await expect(notices.getByRole('button')).toHaveCount(0);
+    await expect(page.getByText('Asking for more time')).toHaveCount(0);
+    await notices.getByRole('link').click();
+    await expect(page.getByLabel('Current custody')).toContainText('Field operator');
+    await expect(page.getByText('Due back', { exact: true })).toBeVisible();
   } finally {
     await workerContext.close();
   }

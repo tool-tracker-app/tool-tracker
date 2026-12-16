@@ -139,6 +139,9 @@ function DrawerContent({ state, asset: t }: { state: ToolDetailState; asset: Mod
       <section className="inventory-drawer__holder" aria-label="Current custody">
         <span>{t.holder_membership_id ? 'Checked out to' : 'Warehouse custody'}</span>
         <strong>{t.holder_membership_id === c.membership_id ? 'You' : custodianName(t)}</strong>
+        {t.due_on && t.holder_membership_id === c.membership_id && (
+          <Link to={`/app/mine/${t.id}?action=extend`}>Extend return date</Link>
+        )}
         {caveat && <small>{caveat}</small>}
       </section>
       {t.pending_handoff_id ? (

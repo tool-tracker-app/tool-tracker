@@ -741,7 +741,7 @@
   margin-top: var(--space-4);
 }
 
-/* Overdue tools and requests for more time, on the Queue. */
+/* Overdue tools and return date notifications on the Queue. */
 .experience .returns-row {
   align-items: center;
   display: flex;

@@ -2,9 +2,11 @@ from datetime import timedelta
 from uuid import uuid4
 
 import pytest
+from backend_platform.jobs import run_pending_jobs
+from backend_platform.models import PlatformAuditEventRecord
 from django.utils import timezone
 
-from equipment.models import CustodyPeriod
+from equipment.models import CustodyPeriod, ReturnExtension
 from tests.test_custody_workflows import custody  # noqa: F401
 
 JSON = "application/json"
@@ -48,7 +50,11 @@ def test_the_return_date_becomes_the_due_date_and_lapses_into_overdue(custody): 
         (str(asset.pk), 2)
     ]
     # A worker with no warehouse to manage sees none of it.
-    assert ctx.receiver.get(f"{ctx.base}/returns-due").json() == {"overdue": [], "extensions": []}
+    assert ctx.receiver.get(f"{ctx.base}/returns-due").json() == {
+        "overdue": [],
+        "extensions": [],
+        "extension_notices": [],
+    }
 
 
 def test_a_past_return_date_is_refused(custody):  # noqa: F811
@@ -64,35 +70,61 @@ def test_a_past_return_date_is_refused(custody):  # noqa: F811
     assert response.status_code == 409 and response.json()["code"] == "return_date_past"
 
 
-def test_a_holder_asks_for_more_time_and_a_manager_decides(custody):  # noqa: F811
+def test_holder_extends_immediately_and_office_gets_a_notice(custody):  # noqa: F811
     ctx = custody
     asset, due = checkout(ctx)
     later = due + timedelta(days=7)
     path = f"{ctx.base}/tools/{asset.pk}/extensions"
-    assert (
-        ctx.receiver.post(path, {"requested_until": str(later)}, content_type=JSON).status_code
-        == 403
-    )
-    asked = ctx.worker.post(
-        path, {"requested_until": str(later), "note": "Job ran long"}, content_type=JSON
-    )
-    assert asked.status_code == 201, asked.content
-    again = ctx.worker.post(path, {"requested_until": str(later)}, content_type=JSON)
-    assert again.json()["code"] == "extension_pending"
-    tool = ctx.worker.get(f"{ctx.base}/tools/{asset.pk}").json()
-    assert tool["pending_extension_until"] == str(later)
-    listed = ctx.manager.get(f"{ctx.base}/returns-due").json()["extensions"]
-    assert [item["note"] for item in listed] == ["Job ran long"]
-    decide = f"{ctx.base}/extensions/{asked.json()['id']}"
-    assert (
-        ctx.worker.post(
-            f"{decide}/approve", {"expected_revision": 1}, content_type=JSON
-        ).status_code
-        == 403
-    )
-    approved = ctx.manager.post(f"{decide}/approve", {"expected_revision": 1}, content_type=JSON)
-    assert approved.status_code == 200 and approved.json()["status"] == "approved"
+    body = {"requested_until": str(later), "note": "Job ran long"}
+    for other in (ctx.receiver, ctx.manager):
+        assert other.post(path, body, content_type=JSON).status_code == 403
+    assert open_period(asset).due_on == due
+    changed = ctx.worker.post(path, body, content_type=JSON)
+    assert changed.status_code == 201, changed.content
     assert open_period(asset).due_on == later
+    assert not ReturnExtension.objects.filter(custody=open_period(asset), status="pending").exists()
+    tool = ctx.manager.get(f"{ctx.base}/tools/{asset.pk}").json()
+    assert tool["due_on"] == str(later) and tool["pending_extension_until"] is None
+    queue = f"{ctx.base}/returns-due"
+    assert ctx.receiver.get(queue).json()["extension_notices"] == []
+    office = ctx.manager.get(queue).json()
+    assert office["extensions"] == []
+    (notice,) = office["extension_notices"]
+    assert notice["asset_id"] == str(asset.pk) and notice["due_on"] == str(later)
+    assert notice["note"] == "Job ran long" and notice["holder_name"]
+    run_pending_jobs(limit=100)
+    event = PlatformAuditEventRecord.objects.get(event_key="equipment.return.extended")
+    assert event.actor_user_id == ctx.world.user.id
+    assert event.metadata["previous_due_on"] == str(due)
+    assert event.metadata["due_on"] == str(later)
+    assert ctx.worker.post(path, body, content_type=JSON).status_code == 409
+    assert len(ctx.manager.get(queue).json()["extension_notices"]) == 1
+    decline = f"{ctx.base}/extensions/{changed.json()['id']}/decline"
+    assert ctx.manager.post(decline, {"expected_revision": 1}, content_type=JSON).status_code == 409
+    assert open_period(asset).due_on == later
+    next_date = later + timedelta(days=3)
+    again = ctx.worker.post(path, {"requested_until": str(next_date)}, content_type=JSON)
+    assert again.status_code == 201 and open_period(asset).due_on == next_date
+    assert [n["due_on"] for n in ctx.manager.get(queue).json()["extension_notices"]] == [
+        str(next_date),
+        str(later),
+    ]
+
+
+def test_overdue_holder_can_extend_to_today_without_a_note(custody):  # noqa: F811
+    ctx = custody
+    asset, _ = checkout(ctx)
+    period = open_period(asset)
+    today = timezone.localdate()
+    period.due_on = today - timedelta(days=3)
+    period.save()
+    path = f"{ctx.base}/tools/{asset.pk}/extensions"
+    past = {"requested_until": str(today - timedelta(days=1))}
+    assert ctx.worker.post(path, past, content_type=JSON).status_code == 409
+    body = {"requested_until": str(today)}
+    assert ctx.worker.post(path, body, content_type=JSON).status_code == 201
+    assert open_period(asset).due_on == today
+    assert ctx.manager.get(f"{ctx.base}/returns-due").json()["overdue"] == []
 
 
 def offer_to_receiver(ctx, asset, sender):

@@ -92,7 +92,8 @@ def activity(
         query = query.filter(effective_user_id=identity.user_id)
     groups = {
         "custody": Q(event_key__startswith="equipment.handoff.")
-        | Q(event_key__startswith="equipment.reconciliation."),
+        | Q(event_key__startswith="equipment.reconciliation.")
+        | Q(event_key="equipment.return.extended"),
         "request": Q(event_key="equipment.tool.requested")
         | Q(event_key__startswith="equipment.request."),
         "flag": Q(event_key__startswith="equipment.incident.")

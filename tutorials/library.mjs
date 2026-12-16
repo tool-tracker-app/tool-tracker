@@ -42,7 +42,11 @@ const titles = [
     'Type or scan a label, handle a mismatch and review a photo confirmation.',
   ],
   ['Managing jobs and crews', 'Managers', 'Assign people, see their equipment and archive a completed job.'],
-  ['Due dates and extensions', 'Everyone', 'Ask for more time, review an extension and follow up on overdue tools.'],
+  [
+    'Due dates and extensions',
+    'Everyone',
+    'Extend a return date, see office notifications and follow up on overdue tools.',
+  ],
   [
     'Damaged, lost and retired equipment',
     'Everyone',

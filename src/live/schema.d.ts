@@ -2156,6 +2156,37 @@ export interface components {
        */
       requested_until: string;
     };
+    /** ExtensionNotice */
+    ExtensionNotice: {
+      /**
+       * Asset Id
+       * Format: uuid
+       */
+      asset_id: string;
+      /**
+       * Changed At
+       * Format: date-time
+       */
+      changed_at: string;
+      /**
+       * Due On
+       * Format: date
+       */
+      due_on: string;
+      /** Holder Name */
+      holder_name: string;
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Name */
+      name: string;
+      /** Note */
+      note: string;
+      /** Unit Code */
+      unit_code: string;
+    };
     /** ExtensionRequest */
     ExtensionRequest: {
       /**
@@ -3472,6 +3503,8 @@ export interface components {
     };
     /** ReturnsDue */
     ReturnsDue: {
+      /** Extension Notices */
+      extension_notices: components['schemas']['ExtensionNotice'][];
       /** Extensions */
       extensions: components['schemas']['ExtensionRequest'][];
       /** Overdue */
