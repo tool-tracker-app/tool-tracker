@@ -4,8 +4,8 @@ set -euo pipefail
 sha=${1:?Expected full commit SHA}
 [[ $sha =~ ^[a-f0-9]{40}$ ]] || exit 1
 image="tool-tracker:release-$sha"
-[[ $(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$image") == "$sha" ]]
-[[ $(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$image") == linux/amd64 ]]
+[[ $(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$image") == "$sha" ]] || exit 1
+[[ $(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$image") == linux/amd64 ]] || exit 1
 id=$(docker image inspect --format '{{.Id}}' "$image")
 network=
 db=
@@ -47,7 +47,7 @@ worker=$(docker run -d --no-healthcheck "${app[@]}" python manage.py run_platfor
 ready=0
 for i in {1..60}; do
   for cid in "$api" "$worker"; do
-    [[ $(docker inspect --format '{{.State.Running}} {{.RestartCount}}' "$cid") == 'true 0' ]]
+    [[ $(docker inspect --format '{{.State.Running}} {{.RestartCount}}' "$cid") == 'true 0' ]] || exit 1
   done
   if docker exec "$api" python -c 'import json, urllib.request; assert json.load(urllib.request.urlopen("http://127.0.0.1:8000/healthz", timeout=3)) == {"status":"ok"}' 2>/dev/null &&
     docker logs --tail 200 "$worker" 2>&1 | grep -F 'Platform worker started' >/dev/null; then
