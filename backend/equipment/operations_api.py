@@ -39,8 +39,9 @@ class ReasonInput(RevisionInput):
 
 
 class ReceiptInput(NoteInput):
-    """An accepted coded tool names its code, or carries a photo that shows it."""
+    """Personal receipts require a return date. Coded tools also need a code or photo."""
 
+    expected_return_on: date | None = None
     unit_code: str | None = Field(default=None, max_length=12)
     photo_id: UUID | None = None
 

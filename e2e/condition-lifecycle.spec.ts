@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
-import { chooseDestination, command, invitedMember, workspace, chooseOption, test } from './support';
+import { chooseDestination, command, invitedMember, workspace, chooseOption, test, returnDate } from './support';
 
 const photoFile = 'e2e/fixtures/hammer-drill.jpg';
 const reportsOf = (page: Page) => page.getByRole('region', { name: 'Open reports', exact: true });
@@ -207,7 +207,10 @@ test('a field holder reports with photos and returns a damaged tool for repair w
       request_key: crypto.randomUUID(),
       destination_membership_id: member.id,
     });
-    await command(holder.request, `${fixture.base}/handoffs/${issue.id}/accept`, { expected_revision: issue.revision });
+    await command(holder.request, `${fixture.base}/handoffs/${issue.id}/accept`, {
+      expected_return_on: returnDate(),
+      expected_revision: issue.revision,
+    });
     const custody = (await (await holder.request.get(`${fixture.base}/tools/${fixture.asset.id}/custody`)).json())
       .items;
     await holder.goto(`/app/mine/${fixture.asset.id}`);

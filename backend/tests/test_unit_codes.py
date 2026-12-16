@@ -3,6 +3,7 @@ from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
+from django.utils import timezone
 from PIL import Image
 
 from equipment.models import CustodyHandoff, CustodyPeriod, ToolAsset
@@ -46,7 +47,11 @@ def offer(ctx, asset):
 def accept(ctx, handoff, **proof):
     return ctx.worker.post(
         f"{ctx.base}/handoffs/{handoff.pk}/accept",
-        {"expected_revision": handoff.revision, **proof},
+        {
+            "expected_revision": handoff.revision,
+            "expected_return_on": str(timezone.localdate()),
+            **proof,
+        },
         content_type=JSON,
     )
 
@@ -269,7 +274,7 @@ def test_tools_whose_code_is_not_required_are_accepted_without_it(world, passwor
     assert proposed.json()["requires_unit_code"] is False
     accepted = api_client.post(
         f"{base}/handoffs/{proposed.json()['id']}/accept",
-        {"expected_revision": 1},
+        {"expected_revision": 1, "expected_return_on": str(timezone.localdate())},
         content_type=JSON,
     )
     assert accepted.status_code == 200, accepted.content

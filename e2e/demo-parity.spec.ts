@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { command, workspace, emailLink, password, chooseOption, test } from './support';
+import { command, workspace, emailLink, password, chooseOption, test, returnDate } from './support';
 
 test('field layout follows the demo with real photographed custody and review sheets', async ({ page, browser }) => {
   const fixture = await workspace(page);
@@ -57,6 +57,7 @@ test('field layout follows the demo with real photographed custody and review sh
       note: 'Collected at warehouse',
     });
     await command(worker.request, `${fixture.base}/handoffs/${transfer.id}/accept`, {
+      expected_return_on: returnDate(),
       expected_revision: transfer.revision,
       note: 'Received physical tool',
     });

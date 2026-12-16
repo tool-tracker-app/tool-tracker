@@ -27,8 +27,9 @@ export function OperationsPage() {
     if (action === 'approve' || action === 'reject' || action === 'withdraw') {
       if (entry.request) void quick.decideRequest(entry.request, action);
     } else if (entry.handoff) {
-      // A coded tool is accepted in the review dialog, where its code is asked for.
-      if (action === 'accept' && entry.handoff.requires_unit_code) queue.openReview(entry.key);
+      // Personal receipts need a return date. A coded return also needs label proof.
+      if (action === 'accept' && (entry.handoff.destination_membership_id || entry.handoff.requires_unit_code))
+        queue.openReview(entry.key);
       else void quick.decideHandoff(entry.handoff, action);
     }
   };

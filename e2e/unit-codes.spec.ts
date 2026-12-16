@@ -130,8 +130,11 @@ test('a tool that requires its code is accepted with it or a photo, and labels p
       await worker.screenshot({ path: `${shots}/unit-codes-accept-${size.height}.png` });
     }
     await sheet.getByLabel('Code on the tool', { exact: true }).fill(second);
+    await expect(accept).toBeDisabled();
+    const due = await fillReturnDate(sheet);
     await accept.click();
     await expect(sheet.getByRole('alert')).toContainText('That code belongs to a different tool');
+    await expect(sheet.getByLabel('Return by')).toHaveValue(due);
     await worker.setViewportSize({ width: 375, height: 667 });
     await onScreen(sheet.getByRole('alert'));
     await onScreen(sheet.getByLabel('Code on the tool', { exact: true }));
@@ -155,6 +158,8 @@ test('a tool that requires its code is accepted with it or a photo, and labels p
     await expect(sheet.getByText('A manager will check this photo', { exact: false })).toBeVisible();
     await sheet.getByText('A manager will check this photo', { exact: false }).scrollIntoViewIfNeeded();
     await worker.screenshot({ path: `${shots}/unit-codes-accept-photo.png` });
+    await expect(accept).toBeDisabled();
+    await fillReturnDate(sheet);
     await accept.click();
     await expect(sheet).toHaveCount(0);
     expect((await tool(fixture.second.id)).holder_name).toBe('Field operator');

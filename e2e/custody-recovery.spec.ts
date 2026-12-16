@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { chooseDestination, command, invitedMember, workspace, chooseOption, test } from './support';
+import { chooseDestination, command, invitedMember, workspace, chooseOption, test, returnDate } from './support';
 
 for (const role of ['admin', 'manager', 'warehouse'])
   test(`${role} cancels a stranded proposal while retaining the ended holder's identity`, async ({ page, browser }) => {
@@ -34,6 +34,7 @@ for (const role of ['admin', 'manager', 'warehouse'])
         destination_membership_id: holderMember.id,
       });
       await command(holder.request, `${fixture.base}/handoffs/${issued.id}/accept`, {
+        expected_return_on: returnDate(),
         expected_revision: issued.revision,
       });
       await holder.goto(`/app/mine/${fixture.asset.id}?action=transfer`);
@@ -149,6 +150,7 @@ test('a source warehouse grant does not authorize another warehouse receipt', as
       destination_membership_id: operator.id,
     });
     await command(holder.request, `${fixture.base}/handoffs/${issued.id}/accept`, {
+      expected_return_on: returnDate(),
       expected_revision: issued.revision,
     });
     await holder.setViewportSize({ width: 390, height: 844 });

@@ -308,12 +308,12 @@ export function useQueueDecision() {
           }),
         onDone,
       ),
-    /** `receipt` supplies the code or photo that accepting a coded tool needs. */
+    /** Accepting can require a return date and proof of the unit code. */
     decideHandoff: (
       handoff: Handoff,
       action: HandoffAction,
       onDone?: () => void,
-      receipt?: () => Promise<{ unit_code?: string; photo_id?: string }>,
+      receipt?: () => Promise<{ unit_code?: string; photo_id?: string; expected_return_on?: string }>,
     ) =>
       run(
         async () =>

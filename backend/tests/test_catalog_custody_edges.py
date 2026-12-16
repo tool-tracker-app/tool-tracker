@@ -235,7 +235,9 @@ def test_ended_holder_stays_named_in_current_and_historical_custody(world, passw
     ).json()
     assert (
         command(
-            receiver, f"{base}/handoffs/{proposed['id']}/accept", {"expected_revision": 1}
+            receiver,
+            f"{base}/handoffs/{proposed['id']}/accept",
+            {"expected_revision": 1, "expected_return_on": str(timezone.localdate())},
         ).status_code
         == 200
     )

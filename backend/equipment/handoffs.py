@@ -147,6 +147,23 @@ def propose_handoff(identity, company_id, asset_id, data):
     return result, True
 
 
+def _receipt_date(source, selected):
+    """Receiving a tool can shorten a deadline. Only an approved extension can move it later."""
+    if not selected:
+        raise conflict("Choose a return date to accept this tool.", code="return_date_required")
+    # A late tool can still change hands, but it stays overdue.
+    if selected == source.due_on:
+        return selected
+    if selected < timezone.localdate():
+        raise conflict("Pick a return date from today on.", code="return_date_past")
+    if source.due_on and selected > source.due_on:
+        raise conflict(
+            "Keep the current deadline or choose an earlier date. Ask for more time after accepting.",
+            code="return_extension_required",
+        )
+    return selected
+
+
 @transaction.atomic
 def resolve_handoff(identity, company_id, handoff_id, action, data):
     member = authorize_write(identity, company_id, "tools.transfer")
@@ -187,12 +204,16 @@ def resolve_handoff(identity, company_id, handoff_id, action, data):
             raise conflict("The source custody has changed.", code="stale_custody")
         if handoff.destination_warehouse_id:
             active_warehouse(company_id, handoff.destination_warehouse_id, lock=True)
+            due_on = None
+        else:
+            due_on = _receipt_date(source, data.expected_return_on)
         handoff.receipt_verification, handoff.receipt_photo = verify_receipt(member, asset, data)
         move_custody(
             asset,
             source,
             member_id=handoff.destination_membership_id,
             warehouse_id=handoff.destination_warehouse_id,
+            due_on=due_on,
         )
     else:
         asset.revision += 1

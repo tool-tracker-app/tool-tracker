@@ -4367,8 +4367,20 @@
       },
       "ReceiptInput": {
         "additionalProperties": false,
-        "description": "An accepted coded tool names its code, or carries a photo that shows it.",
+        "description": "Personal receipts require a return date. Coded tools also need a code or photo.",
         "properties": {
+          "expected_return_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Return On"
+          },
           "expected_revision": {
             "minimum": 1,
             "title": "Expected Revision",

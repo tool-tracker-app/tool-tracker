@@ -2,6 +2,7 @@ from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
+from django.utils import timezone
 
 from equipment.models import CustodyHandoff, CustodyPeriod, ToolRequest, WarehouseRoleGrant
 from tests.conftest import login_client
@@ -44,9 +45,12 @@ def request_and_approve(ctx, asset=None):
 
 
 def accept(ctx, handoff, client=None):
+    data = {"expected_revision": handoff.revision, "note": "Received physically"}
+    if handoff.destination_membership_id:
+        data["expected_return_on"] = str(timezone.localdate())
     response = (client or ctx.worker).post(
         f"{ctx.base}/handoffs/{handoff.pk}/accept",
-        {"expected_revision": handoff.revision, "note": "Received physically"},
+        data,
         content_type="application/json",
     )
     return assert_response(response, "/api/companies/{company_id}/handoffs/{handoff_id}/{action}")
@@ -146,6 +150,7 @@ def test_worker_transfer_and_return_update_only_the_correct_authorities(custody)
     )
     assert returned.status_code == 201
     accept(ctx, CustodyHandoff.objects.get(pk=returned.json()["id"]), ctx.manager)
+    assert CustodyPeriod.objects.get(asset=asset, ends_at__isnull=True).due_on is None
     assert (
         CustodyPeriod.objects.get(asset=asset, ends_at__isnull=True).holder_warehouse
         == ctx.world.warehouse
@@ -241,8 +246,6 @@ def test_warehouse_grant_is_scoped_and_revocation_is_live(custody):
         granted_by=ctx.manager_member,
     )
     assert ctx.receiver.post(path, body, content_type="application/json").status_code == 200
-    from django.utils import timezone
-
     grant.revoked_at = timezone.now()
     grant.save()
     assert ctx.receiver.post(path, body, content_type="application/json").status_code == 403

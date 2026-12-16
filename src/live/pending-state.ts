@@ -6,6 +6,7 @@ import { collect, useReferences } from './data';
 import { useListLocation } from './list-location';
 import { useReceiptProof } from './receipt-proof';
 import { useCompany } from './session';
+import { useTransferDate } from './transfer-return-date';
 import { text } from './ui';
 
 type Asset = Model<'AssetView'>;
@@ -29,6 +30,7 @@ export interface PendingItem {
   actions: PendingAction[];
   /** Accepting needs the code on the tool, or a photo that shows it. */
   requiresCode: boolean;
+  needsReturnDate: boolean;
 }
 
 export const pendingActionLabel: Record<PendingAction, string> = {
@@ -151,6 +153,7 @@ export function usePendingMovements() {
       requestedAt: h.proposed_at,
       actions,
       requiresCode: h.requires_unit_code,
+      needsReturnDate: h.destination_membership_id === c.membership_id,
     };
   };
   const fromRequest = (r: ToolRequest): PendingItem => {
@@ -174,6 +177,7 @@ export function usePendingMovements() {
       requestedAt: r.requested_at,
       actions,
       requiresCode: false,
+      needsReturnDate: false,
     };
   };
 
@@ -205,6 +209,7 @@ export function usePendingDecision(item: PendingItem, onDone: () => void) {
   const c = useCompany();
   const [inspected, setInspected] = useState(false);
   const proof = useReceiptProof(c.company_id);
+  const date = useTransferDate(item.needsReturnDate, item.asset?.due_on);
   const chosen = useRef<PendingAction | null>(null);
   const form = useCommandForm(async (data) => {
     const action = chosen.current;
@@ -219,7 +224,11 @@ export function usePendingDecision(item: PendingItem, onDone: () => void) {
           params: {
             path: { ...c.path, handoff_id: item.id, action: action as 'accept' | 'decline' | 'cancel' | 'void' },
           },
-          body: { ...body, ...receipt },
+          body: {
+            ...body,
+            ...receipt,
+            expected_return_on: action === 'accept' && date.required ? date.selected : undefined,
+          },
         }),
       );
     }
@@ -234,8 +243,8 @@ export function usePendingDecision(item: PendingItem, onDone: () => void) {
     ...form,
     inspected,
     proof,
-    /** Whether Accept is unlocked: the tool's code or photo, or the inspection tick. */
-    acceptReady: item.requiresCode ? proof.ready : inspected,
+    date,
+    acceptReady: date.ready && (item.requiresCode ? proof.ready : inspected),
     toggleInspected: () => setInspected((current) => !current),
     submit: (event: FormEvent<HTMLFormElement>) => {
       const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;

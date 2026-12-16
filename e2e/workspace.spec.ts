@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { command, workspace, emailLink, password, chooseOption, signupCode, test } from './support';
+import { command, workspace, emailLink, password, chooseOption, signupCode, test, returnDate } from './support';
 
 const unitRow = (page: Page, serial: string) =>
   page.getByRole('button', { name: `Open Hammer drill, ${serial}`, exact: true });
@@ -289,7 +289,10 @@ test('an admin can tell the tools they hold from the ones they can take', async 
     request_key: crypto.randomUUID(),
     destination_membership_id: me.membership_id,
   });
-  await command(page.request, `${fixture.base}/handoffs/${handoff.id}/accept`, { expected_revision: handoff.revision });
+  await command(page.request, `${fixture.base}/handoffs/${handoff.id}/accept`, {
+    expected_return_on: returnDate(),
+    expected_revision: handoff.revision,
+  });
   await page.reload();
   const group = page.getByRole('button', { name: 'Expand Hammer drill, 2 tools' });
   await expect(group).toContainText('1 available · 1 with you');

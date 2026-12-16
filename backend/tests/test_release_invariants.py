@@ -9,6 +9,7 @@ from backend_platform.models import PlatformJobRecord
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import close_old_connections, connection, transaction
 from django.test import Client
+from django.utils import timezone
 from PIL import Image
 
 from equipment.models import CustodyHandoff, CustodyPeriod, ToolRegistrationPolicy
@@ -25,8 +26,6 @@ def copy_client(source):
 
 
 def test_directory_search_finds_people_by_job_and_held_tool(world, password_hash):
-    from django.utils import timezone
-
     from work.models import Job, JobAssignment
 
     holder = member_in(world.company, password_hash, name="Tool holder")
@@ -126,7 +125,10 @@ def test_concurrent_receipt_decisions_preserve_one_transition(world, api_client,
             barrier.wait(timeout=10)
             return client.post(
                 f"/api/companies/{world.company.pk}/handoffs/{handoff.pk}/{action}",
-                {"expected_revision": 1},
+                {
+                    "expected_revision": 1,
+                    "expected_return_on": str(timezone.localdate()) if action == "accept" else None,
+                },
                 content_type="application/json",
             ).status_code
         finally:

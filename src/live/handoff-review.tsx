@@ -2,6 +2,7 @@ import type { Model } from './client';
 import { photoSrc } from './tool-status';
 import { ReceiptProofFields, useReceiptProof } from './receipt-proof';
 import { useCompany } from './session';
+import { TransferReturnDate, useTransferDate } from './transfer-return-date';
 import { Button, OverlayDialog, TextAreaField } from './kit';
 import { useQueueDecision, useQueuePermissions } from './operations-state';
 import type { QueueEntry } from './queue-groups';
@@ -40,14 +41,18 @@ export function HandoffReviewDialog({
   const { receiving, cancelling, voidAllowed } = permissions.handoff(handoff, asset);
   const withdraw = !!pickupRequest && permissions.request(pickupRequest).withdraw;
   const isReturn = !!handoff.destination_warehouse_id;
+  const date = useTransferDate(receiving && !isReturn, asset?.due_on);
   const noun = handoff.tool_request_id ? 'pickup' : isReturn ? 'return' : 'transfer';
   const decide = (action: 'accept' | 'decline' | 'cancel' | 'void') => {
     if (action === 'void' && !decision.note.trim()) {
       decision.setError(`Add a note saying why you're stopping this ${noun}.`);
       return;
     }
-    const coded = action === 'accept' && handoff.requires_unit_code;
-    void decision.decideHandoff(handoff, action, onClose, coded ? proof.body : undefined);
+    const receipt = async () => ({
+      ...(handoff.requires_unit_code ? await proof.body() : {}),
+      expected_return_on: date.required ? date.selected : undefined,
+    });
+    void decision.decideHandoff(handoff, action, onClose, action === 'accept' ? receipt : undefined);
   };
   const status = entry?.status || handoffOutcomes[handoff.status];
   const receipt =
@@ -89,6 +94,7 @@ export function HandoffReviewDialog({
         />
       )}
       {receiving && handoff.requires_unit_code && <ReceiptProofFields proof={proof} disabled={decision.busy} />}
+      <TransferReturnDate date={date} />
       {decision.error && (
         <p className="form-error" role="alert">
           {decision.error}
@@ -123,7 +129,7 @@ export function HandoffReviewDialog({
               Decline
             </Button>
             <Button
-              disabled={decision.busy || (handoff.requires_unit_code && !proof.ready)}
+              disabled={decision.busy || !date.ready || (handoff.requires_unit_code && !proof.ready)}
               onClick={() => decide('accept')}
             >
               {decision.busy ? 'Saving…' : isReturn ? 'Accept return' : 'Accept'}

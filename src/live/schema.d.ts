@@ -3153,9 +3153,11 @@ export interface components {
     };
     /**
      * ReceiptInput
-     * @description An accepted coded tool names its code, or carries a photo that shows it.
+     * @description Personal receipts require a return date. Coded tools also need a code or photo.
      */
     ReceiptInput: {
+      /** Expected Return On */
+      expected_return_on?: string | null;
       /** Expected Revision */
       expected_revision: number;
       /**

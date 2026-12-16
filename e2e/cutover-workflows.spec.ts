@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { command, workspace, invitedMember, chooseOption, test } from './support';
+import { command, workspace, invitedMember, chooseOption, test, returnDate } from './support';
 
 test('activity paging preserves filters and reloads the selected page', async ({ page }) => {
   const fixture = await workspace(page);
@@ -198,6 +198,7 @@ test('foremen directory filters actual assignments and preserves held tool ident
       destination_membership_id: member.id,
     });
     await command(worker.request, `${fixture.base}/handoffs/${handoff.id}/accept`, {
+      expected_return_on: returnDate(),
       expected_revision: handoff.revision,
     });
     await page.goto('/app/directory');

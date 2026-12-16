@@ -94,11 +94,9 @@ def test_a_holder_asks_for_more_time_and_a_manager_decides(custody):  # noqa: F8
     assert open_period(asset).due_on == later
 
 
-def test_a_tool_passed_to_someone_else_keeps_its_due_date(custody):  # noqa: F811
-    ctx = custody
-    asset, due = checkout(ctx)
+def offer_to_receiver(ctx, asset, sender):
     asset.refresh_from_db()
-    proposed = ctx.worker.post(
+    proposed = sender.post(
         f"{ctx.base}/tools/{asset.pk}/handoffs",
         {
             "request_key": str(uuid4()),
@@ -107,14 +105,63 @@ def test_a_tool_passed_to_someone_else_keeps_its_due_date(custody):  # noqa: F81
         },
         content_type=JSON,
     ).json()
-    accepted = ctx.receiver.post(
-        f"{ctx.base}/handoffs/{proposed['id']}/accept",
-        {"expected_revision": proposed["revision"]},
-        content_type=JSON,
-    )
+    return f"{ctx.base}/handoffs/{proposed['id']}/accept", {
+        "expected_revision": proposed["revision"]
+    }
+
+
+def test_receiving_from_warehouse_requires_a_date_even_on_direct_issue(custody):  # noqa: F811
+    ctx = custody
+    asset = ctx.world.assets[0]
+    path, receipt = offer_to_receiver(ctx, asset, ctx.manager)
+    for value, code in [
+        (None, "return_date_required"),
+        (str(timezone.localdate() - timedelta(days=1)), "return_date_past"),
+    ]:
+        body = receipt if value is None else {**receipt, "expected_return_on": value}
+        response = ctx.receiver.post(path, body, content_type=JSON)
+        assert response.status_code == 409 and response.json()["code"] == code
+        assert open_period(asset).holder_warehouse == ctx.world.warehouse
+    date = timezone.localdate() + timedelta(days=6)
+    receipt["expected_return_on"] = str(date)
+    for _ in range(2):
+        assert ctx.receiver.post(path, receipt, content_type=JSON).status_code == 200
+    assert open_period(asset).due_on == date
+    assert CustodyPeriod.objects.filter(asset=asset).count() == 2
+
+
+def test_a_recipient_must_choose_a_date_and_cannot_extend_the_deadline(custody):  # noqa: F811
+    ctx = custody
+    asset, due = checkout(ctx)
+    path, receipt = offer_to_receiver(ctx, asset, ctx.worker)
+    missing = ctx.receiver.post(path, receipt, content_type=JSON)
+    assert missing.status_code == 409 and missing.json()["code"] == "return_date_required"
+    receipt["expected_return_on"] = str(due + timedelta(days=1))
+    late = ctx.receiver.post(path, receipt, content_type=JSON)
+    assert late.status_code == 409 and late.json()["code"] == "return_extension_required"
+    assert open_period(asset).holder_membership == ctx.world.member
+    assert open_period(asset).due_on == due
+    earlier = due - timedelta(days=1)
+    receipt["expected_return_on"] = str(earlier)
+    accepted = ctx.receiver.post(path, receipt, content_type=JSON)
     assert accepted.status_code == 200, accepted.content
     assert open_period(asset).holder_membership == ctx.receiver_member
-    assert open_period(asset).due_on == due
+    assert open_period(asset).due_on == earlier
+
+
+def test_a_late_tool_can_change_hands_only_with_the_existing_deadline(custody):  # noqa: F811
+    ctx = custody
+    asset, _ = checkout(ctx)
+    period = open_period(asset)
+    period.due_on = timezone.localdate() - timedelta(days=1)
+    period.save()
+    path, receipt = offer_to_receiver(ctx, asset, ctx.worker)
+    receipt["expected_return_on"] = str(timezone.localdate())
+    assert ctx.receiver.post(path, receipt, content_type=JSON).status_code == 409
+    receipt["expected_return_on"] = str(period.due_on)
+    assert ctx.receiver.post(path, receipt, content_type=JSON).status_code == 200
+    assert open_period(asset).due_on == period.due_on
+    assert ctx.receiver.get(f"{ctx.base}/tools/{asset.pk}").json()["overdue"] is True
 
 
 def test_a_tool_records_where_it_is_kept(custody):  # noqa: F811

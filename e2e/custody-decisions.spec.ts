@@ -1,5 +1,5 @@
 import { expect, type Browser, type Page } from '@playwright/test';
-import { chooseDestination, command, invitedMember, workspace, test, fillReturnDate } from './support';
+import { chooseDestination, command, invitedMember, workspace, test, fillReturnDate, returnDate } from './support';
 
 type Fixture = Awaited<ReturnType<typeof workspace>>;
 async function requestTool(worker: Page, fixture: Fixture) {
@@ -29,8 +29,16 @@ async function handoffDecision(actor: Page, decision: keyof typeof handoffButton
     .click();
   const dialog = actor.getByRole('dialog', { name: 'Hammer drill transfer review', exact: true });
   if (note) await dialog.getByLabel('Note').fill(note);
-  if (decision === 'accept')
+  if (decision === 'accept') {
     await dialog.getByRole('checkbox', { name: 'I have inspected this tool', exact: true }).click();
+    await expect(dialog.getByRole('button', { name: handoffButtons.accept })).toBeDisabled();
+    await expect(dialog.getByLabel('Return by')).toHaveValue('');
+    await dialog.getByRole('button', { name: /Keep current deadline/ }).click();
+    await expect(dialog.getByLabel('Return by')).toHaveValue(returnDate());
+    await fillReturnDate(dialog, 4);
+    await expect(dialog.getByRole('button', { name: handoffButtons.accept })).toBeDisabled();
+    await fillReturnDate(dialog, 2);
+  }
   await actor.getByRole('button', { name: handoffButtons[decision], exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(actor.getByRole('article', { name: 'Hammer drill pending handoff', exact: true })).toHaveCount(0);
@@ -157,11 +165,53 @@ async function holderScenario(page: Page, browser: Browser, role: string, withRe
     destination_membership_id: holderId,
   });
   await command(holder.request, `${fixture.base}/handoffs/${issued.id}/accept`, {
+    expected_return_on: returnDate(),
     expected_revision: issued.revision,
   });
   const tool = async () => await (await page.request.get(`${fixture.base}/tools/${fixture.asset.id}`)).json();
   return { fixture, holder, receiver, holderId, tool, close };
 }
+
+test('a foreman selects a return date before taking a transfer from a coworker', async ({ page, browser }) => {
+  const { fixture, holder, receiver, tool, close } = await holderScenario(page, browser, 'foreman', true);
+  try {
+    await receiver.setViewportSize({ width: 375, height: 667 });
+    await proposeTransfer(holder, fixture, 'Person', 'Receiving operator');
+    await handoffDecision(receiver, 'accept');
+    expect(await tool()).toMatchObject({ holder_name: 'Receiving operator', due_on: returnDate(2) });
+  } finally {
+    await close();
+  }
+});
+
+test('Queue acceptance opens a date picker for a direct issue to a manager', async ({ page, browser }) => {
+  const fixture = await workspace(page);
+  const context = await browser.newContext({ baseURL: 'http://127.0.0.1:4173' });
+  try {
+    const manager = await context.newPage();
+    const member = await invitedMember(page, manager, fixture.base, 'manager', 'Receiving manager');
+    await command(page.request, `${fixture.base}/tools/${fixture.asset.id}/handoffs`, {
+      request_key: crypto.randomUUID(),
+      expected_revision: fixture.asset.revision,
+      destination_membership_id: member.id,
+    });
+    await manager.goto('/app/operations');
+    await manager.getByRole('button', { name: 'Accept transfer for Hammer drill' }).click();
+    const review = manager.getByRole('dialog', { name: 'Review Hammer drill' });
+    const accept = review.getByRole('button', { name: 'Accept', exact: true });
+    await expect(accept).toBeDisabled();
+    await expect(review.getByLabel('Return by')).toHaveValue('');
+    const due = await fillReturnDate(review, 6);
+    await accept.click();
+    await expect(review).toHaveCount(0);
+    expect(await (await page.request.get(`${fixture.base}/tools/${fixture.asset.id}`)).json()).toMatchObject({
+      holder_membership_id: member.id,
+      due_on: due,
+    });
+  } finally {
+    await context.close();
+  }
+});
 
 for (const role of ['admin', 'manager', 'foreman', 'warehouse']) {
   test(`${role} as holder keeps a unit the receiver declines or the holder cancels`, async ({ page, browser }) => {
@@ -188,6 +238,7 @@ for (const role of ['admin', 'manager', 'foreman', 'warehouse']) {
       await acceptReturn(page);
       expect(await tool()).toMatchObject({
         warehouse_id: fixture.warehouse.id,
+        due_on: null,
         holder_membership_id: null,
         responsible_warehouse_id: fixture.warehouse.id,
       });

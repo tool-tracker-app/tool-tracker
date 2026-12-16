@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { command, invitedMember, workspace, emailLink, password, test } from './support';
+import { command, invitedMember, workspace, emailLink, password, test, returnDate } from './support';
 
 async function issue(
   owner: Page,
@@ -13,6 +13,7 @@ async function issue(
     destination_membership_id: membershipId,
   });
   await command(receiver.request, `${fixture.base}/handoffs/${handoff.id}/accept`, {
+    expected_return_on: returnDate(),
     expected_revision: handoff.revision,
   });
 }

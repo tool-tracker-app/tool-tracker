@@ -13,12 +13,11 @@ import { CustodyEvidenceFields } from './photos';
 import { ReceiptProofFields } from './receipt-proof';
 import { useCompany } from './session';
 import { photoSrc } from './tool-status';
+import { TransferReturnDate } from './transfer-return-date';
 
 /**
  * The demo's `PendingHandoffReviewSheet`. One footer button per allowed
- * decision; Accept stays locked until the receiver confirms the inspection,
- * or for a coded tool gives the code on it or a photo that shows it.
- * The live decision endpoints take a note but no photo, so the picker is hidden.
+ * decision. Personal receipts need a date plus the inspection or label proof.
  */
 export function PendingHandoffReviewSheet({ item, onClose }: { item: PendingItem; onClose(): void }) {
   const c = useCompany();
@@ -87,6 +86,7 @@ export function PendingHandoffReviewSheet({ item, onClose }: { item: PendingItem
         {incoming && item.actions.includes('accept') && item.requiresCode && (
           <ReceiptProofFields proof={decision.proof} disabled={decision.busy} />
         )}
+        <TransferReturnDate date={decision.date} />
         <div className="worker-pending-review-evidence">
           <CustodyEvidenceFields
             context={incoming ? 'review' : item.source === 'handoff' ? 'transfer' : 'request'}
@@ -132,6 +132,7 @@ export function PendingHandoffReviewSheet({ item, onClose }: { item: PendingItem
           <button
             type="submit"
             form={formId}
+            formNoValidate={action !== 'accept'}
             name="action"
             value={action}
             key={action}
