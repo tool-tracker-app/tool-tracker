@@ -1,6 +1,6 @@
 # Cutover acceptance
 
-The original demo at commit `80202f5` is the interaction and layout reference; the approved compact account design is retained. This document maps the tool-tracker completion scope to production paths and acceptance evidence. Current release results are available on [PR #1](https://github.com/recnepspencer/tool-tracker/pull/1).
+The original demo at commit `80202f5` is the interaction and layout reference; the approved compact account design is retained. This document maps the tool-tracker completion scope to production paths and acceptance evidence. Current release results are available on [PR #1](https://github.com/tool-tracker-app/tool-tracker/pull/1).
 
 ## Product agreements
 

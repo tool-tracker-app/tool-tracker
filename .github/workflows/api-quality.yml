@@ -102,3 +102,27 @@ jobs:
         with:
           name: nelson-openapi
           path: artifacts/nelson-openapi.json
+
+  image:
+    name: Verify the release image
+    needs: verify
+    # Stays read-only, including on PRs. Never run inside the legacy deployment caller.
+    if: >-
+      github.repository_id == '1341905385' &&
+      github.repository_owner_id == '369943012' &&
+      github.workflow == 'API quality' &&
+      (github.event_name == 'pull_request' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Build only committed application inputs
+        run: bash deploy/production/build-image.sh "$GITHUB_SHA"
+      - name: Exercise the image on an isolated network
+        run: |
+          docker pull --platform linux/amd64 postgres:17-alpine
+          bash deploy/production/check-image.sh "$GITHUB_SHA"
