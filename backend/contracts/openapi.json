@@ -5842,6 +5842,10 @@
             "title": "Durations",
             "type": "array"
           },
+          "hls": {
+            "title": "Hls",
+            "type": "boolean"
+          },
           "revision": {
             "anyOf": [
               {
@@ -5856,7 +5860,8 @@
         },
         "required": [
           "revision",
-          "durations"
+          "durations",
+          "hls"
         ],
         "title": "TrainingLibrary",
         "type": "object"
@@ -10792,6 +10797,12 @@
         "responses": {
           "200": {
             "content": {
+              "application/vnd.apple.mpegurl": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
               "image/jpeg": {
                 "schema": {
                   "format": "binary",
@@ -10799,6 +10810,12 @@
                 }
               },
               "text/vtt": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "video/mp2t": {
                 "schema": {
                   "format": "binary",
                   "type": "string"
@@ -10815,6 +10832,12 @@
           },
           "206": {
             "content": {
+              "video/mp2t": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
               "video/mp4": {
                 "schema": {
                   "format": "binary",

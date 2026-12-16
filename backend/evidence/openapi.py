@@ -24,10 +24,19 @@ def describe_streams(api):
                 responses = operations["get"]["responses"]
                 response = responses.get(200) or responses["200"]
                 binary = {"schema": {"type": "string", "format": "binary"}}
-                response["content"] = dict.fromkeys(("video/mp4", "text/vtt", "image/jpeg"), binary)
+                response["content"] = dict.fromkeys(
+                    (
+                        "video/mp4",
+                        "text/vtt",
+                        "image/jpeg",
+                        "video/mp2t",
+                        "application/vnd.apple.mpegurl",
+                    ),
+                    binary,
+                )
                 responses[206] = {
                     "description": "Partial content",
-                    "content": {"video/mp4": binary},
+                    "content": {"video/mp4": binary, "video/mp2t": binary},
                 }
                 responses[416] = {"description": "Range not satisfiable"}
         return document

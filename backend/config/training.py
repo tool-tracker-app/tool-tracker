@@ -22,12 +22,20 @@ class TrainingRouter(Router):
 
 router = TrainingRouter(tags=["training"])
 ASSET_PATH = "/companies/{company_id}/training/{revision}/{filename}"
-TYPES = {"mp4": "video/mp4", "vtt": "text/vtt", "jpg": "image/jpeg"}
+TYPES = {
+    "mp4": "video/mp4",
+    "vtt": "text/vtt",
+    "jpg": "image/jpeg",
+    "ts": "video/mp2t",
+    "m3u8": "application/vnd.apple.mpegurl",
+}
+LESSON = r"(?:0[1-9]|1[0-3])"
 
 
 class TrainingLibrary(Schema):
     revision: str | None
     durations: list[int]
+    hls: bool
 
 
 def library(request: HttpRequest, company_id: UUID):
@@ -35,8 +43,14 @@ def library(request: HttpRequest, company_id: UUID):
     try:
         manifest = (Path(settings.MEDIA_ROOT) / "training/current.json").read_text()
     except FileNotFoundError:
-        return TrainingLibrary(revision=None, durations=[])
-    return TrainingLibrary.model_validate(json.loads(manifest))
+        return TrainingLibrary(revision=None, durations=[], hls=False)
+    data = json.loads(manifest)
+    revision = data["revision"]
+    if not re.fullmatch("[a-f0-9]{64}", revision):
+        raise not_found("Training library unavailable.")
+    streams = Path(settings.MEDIA_ROOT) / "training/hls" / revision
+    data["hls"] = streams.is_dir() and not streams.is_symlink() and not streams.parent.is_symlink()
+    return TrainingLibrary.model_validate(data)
 
 
 def byte_range(header, size):
@@ -58,7 +72,7 @@ def chunks(path, start, remaining):
             remaining -= len(chunk)
 
 
-def video_range(path, header):
+def video_range(path, header, content_type):
     size = path.stat().st_size
     span = byte_range(header, size)
     if span is None:
@@ -68,32 +82,35 @@ def video_range(path, header):
     return StreamingHttpResponse(
         chunks(path, start, length),
         status=206,
-        content_type=TYPES["mp4"],
+        content_type=content_type,
         headers={"Content-Range": f"bytes {start}-{end}/{size}", "Content-Length": str(length)},
     )
 
 
 def asset(request: HttpRequest, company_id: UUID, revision: str, filename: str):
     current = library(request, company_id)
-    if (
-        revision != current.revision
-        or not re.fullmatch("[a-f0-9]{64}", revision)
-        or not re.fullmatch(r"(0[1-9]|1[0-3])\.(mp4|vtt|jpg)", filename)
-    ):
+    if revision != current.revision:
         raise not_found("Training file unavailable.")
-    path = Path(settings.MEDIA_ROOT) / "training" / revision / filename
+    root = Path(settings.MEDIA_ROOT) / "training"
+    if re.fullmatch(LESSON + r"\.(mp4|vtt|jpg)", filename):
+        path = root / revision / filename
+    elif current.hls and re.fullmatch(LESSON + r"(?:\.m3u8|-[0-9]{3}\.ts)", filename):
+        path = root / "hls" / revision / filename
+    else:
+        raise not_found("Training file unavailable.")
     if path.is_symlink() or path.parent.is_symlink() or not path.is_file():
         raise not_found("Training file unavailable.")
     extension = filename.split(".")[1]
+    seekable = extension in ("mp4", "ts")
     if request.method == "HEAD":
         response = HttpResponse(
             content_type=TYPES[extension], headers={"Content-Length": str(path.stat().st_size)}
         )
-    elif extension == "mp4" and "Range" in request.headers:
-        response = video_range(path, request.headers["Range"])
+    elif seekable and "Range" in request.headers:
+        response = video_range(path, request.headers["Range"], TYPES[extension])
     else:
         response = FileResponse(path.open("rb"), content_type=TYPES[extension])
-    if extension == "mp4":
+    if seekable:
         response["Accept-Ranges"] = "bytes"
     response["Cache-Control"] = "private, no-store, no-transform"
     response["X-Content-Type-Options"] = "nosniff"

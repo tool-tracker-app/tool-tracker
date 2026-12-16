@@ -15,7 +15,7 @@ test('playlists, search and captioned lessons on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 810 });
   const revision = 'a'.repeat(64);
   await page.route(base + '/training', (route) =>
-    route.fulfill({ json: { revision, durations: Array(13).fill(125) } }),
+    route.fulfill({ json: { revision, durations: Array(13).fill(125), hls: true } }),
   );
   await page.route('**/training/*/*.jpg', (route) =>
     route.fulfill({
@@ -101,4 +101,32 @@ test('a failed stream retries only the selected lesson and releases the temporar
     )
     .toBe(false);
   expect(attempts).toBe(2);
+});
+
+test('Safari selects the private playlist and can switch to the same MP4 without losing captions', async ({ page }) => {
+  const { base } = await ownedCompany(page);
+  const revision = 'a'.repeat(64);
+  const url = base + '/training/' + revision + '/01';
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'vendor', { value: 'Apple Computer, Inc.' });
+    const supports = HTMLMediaElement.prototype.canPlayType;
+    HTMLMediaElement.prototype.canPlayType = function (type) {
+      return type === 'application/vnd.apple.mpegurl' ? 'maybe' : supports.call(this, type);
+    };
+  });
+  await page.route(base + '/training', (route) =>
+    route.fulfill({ json: { revision, durations: Array(13).fill(120), hls: true } }),
+  );
+  await page.route(url + '.jpg', (route) => route.fulfill({ status: 204 }));
+  await page.goto('/app/training?lesson=1');
+  const video = page.locator('video');
+  await expect(video).toHaveAttribute('src', url + '.m3u8');
+  await expect(video.locator('track')).toHaveAttribute('src', url + '.vtt');
+  await page.getByRole('button', { name: 'Switch to MP4' }).click();
+  await expect(video).toHaveAttribute('src', url + '.mp4');
+  await page.getByRole('button', { name: 'Switch to streaming' }).click();
+  await expect(video).toHaveAttribute('src', url + '.m3u8');
+  await video.dispatchEvent('error');
+  await expect(video).toHaveAttribute('src', url + '.mp4');
+  await expect(video.locator('track')).toHaveAttribute('src', url + '.vtt');
 });

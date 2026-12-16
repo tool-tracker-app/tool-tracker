@@ -3752,6 +3752,8 @@ export interface components {
     TrainingLibrary: {
       /** Durations */
       durations: number[];
+      /** Hls */
+      hls: boolean;
       /** Revision */
       revision: string | null;
     };
@@ -6286,8 +6288,10 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
+          'application/vnd.apple.mpegurl': string;
           'image/jpeg': string;
           'text/vtt': string;
+          'video/mp2t': string;
           'video/mp4': string;
         };
       };
@@ -6297,6 +6301,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
+          'video/mp2t': string;
           'video/mp4': string;
         };
       };

@@ -12,13 +12,19 @@ const code = (n: number) => String(n).padStart(2, '0');
 const duration = (n: number) => Math.floor(n / 60) + ':' + code(n % 60);
 type Lesson = (typeof lessons)[number];
 
-function Player({ lesson, source, next }: { lesson: Lesson; source: string; next?: Lesson }) {
+function Player({ lesson, source, next, hls }: { lesson: Lesson; source: string; next?: Lesson; hls: boolean }) {
+  // Desktop Chrome also reports "maybe" for HLS. Keep its working MP4 path.
+  const [nativeHls] = useState(() => {
+    const apple = navigator.vendor.startsWith('Apple') || /iPhone|iPad|iPod/.test(navigator.userAgent);
+    return hls && apple && Boolean(document.createElement('video').canPlayType('application/vnd.apple.mpegurl'));
+  });
+  const [usePlaylist, setUsePlaylist] = useState(nativeHls);
   const [playback, setPlayback] = useState<'stream' | 'loading' | 'buffered' | 'failed'>('stream');
   const [localUrl, setLocalUrl] = useState('');
   const [showPlayHint, setShowPlayHint] = useState(false);
   const [resumeAt, setResumeAt] = useState(0);
 
-  // If a media request fails (for example, a rejected byte range), retry once
+  // If the MP4 stream also fails, retry once
   // through a regular same-origin GET. Only hold this lesson while it is open.
   const buffer = playback === 'loading' || playback === 'buffered';
   useEffect(() => {
@@ -66,27 +72,50 @@ function Player({ lesson, source, next }: { lesson: Lesson; source: string; next
         />
       ) : (
         <video
+          key={usePlaylist ? 'hls' : 'mp4'}
           controls
           playsInline
           preload="none"
           poster={source + '.jpg'}
           aria-label={lesson.title}
-          src={playback === 'buffered' ? localUrl : source + '.mp4'}
+          src={playback === 'buffered' ? localUrl : source + (usePlaylist ? '.m3u8' : '.mp4')}
           onPlaying={() => setShowPlayHint(false)}
           onLoadedMetadata={(e) => {
-            if (playback === 'buffered' && resumeAt > 0) e.currentTarget.currentTime = resumeAt;
+            if (resumeAt > 0) e.currentTarget.currentTime = resumeAt;
           }}
           onError={(e) => {
             // A failed caption track must never replace a working video.
             if (e.target !== e.currentTarget) return;
-            setResumeAt(e.currentTarget.currentTime);
+            if (e.currentTarget.currentTime > 0) setResumeAt(e.currentTarget.currentTime);
+            if (usePlaylist) {
+              setUsePlaylist(false);
+              setShowPlayHint(true);
+              return;
+            }
             setPlayback(playback === 'stream' ? 'loading' : 'failed');
           }}
         >
           <track kind="captions" srcLang="en" label="English" src={source + '.vtt'} />
         </video>
       )}
-      {playback === 'buffered' && showPlayHint && <p role="status">Video loaded. Press play to continue.</p>}
+      {showPlayHint && (playback === 'stream' || playback === 'buffered') && (
+        <p role="status">Press play to continue with the alternate video.</p>
+      )}
+      {nativeHls && (
+        <div>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setUsePlaylist(!usePlaylist);
+              setPlayback('stream');
+              setShowPlayHint(false);
+              setResumeAt(0);
+            }}
+          >
+            {usePlaylist ? 'Switch to MP4' : 'Switch to streaming'}
+          </Button>
+        </div>
+      )}
       <p>{lesson.description}</p>
       {next && (
         <Link to={'?lesson=' + next.id}>
@@ -125,7 +154,8 @@ export default function TrainingPage() {
         <ErrorState message="Could not load training." onRetry={() => void library.refetch()} />
       ) : selected && revision ? (
         <Player
-          key={source(selected.id)}
+          key={source(selected.id) + String(library.data.hls)}
+          hls={library.data.hls}
           lesson={selected}
           source={source(selected.id)}
           next={sequence[sequence.indexOf(selected) + 1]}
