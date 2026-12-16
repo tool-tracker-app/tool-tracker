@@ -4,7 +4,7 @@ The tool-tracker backend uses CleanForce authentication and governed HTTP declar
 
 ## Run and review
 
-Requirements: Git access to the private CleanForce repository, uv, Docker Compose. CleanForce is pinned to `80ea29899246a4680f01624e03b896522770b6dd`; `uv.lock` pins dependencies. Commands run from `backend/`:
+Requirements: Git with outbound HTTPS to public CleanForce, uv, Docker Compose. CleanForce is pinned to `80ea29899246a4680f01624e03b896522770b6dd`; `uv.lock` pins dependencies. Commands run from `backend/`:
 
 ```powershell
 Copy-Item .env.example .env # First setup only; preserve existing local configuration.
@@ -68,7 +68,7 @@ uv run --env-file .env python manage.py generate_platform_openapi --output contr
 
 The gate checks Django declarations, missing migrations, unapplied migrations, PostgreSQL scoped-constraint drift, OpenAPI drift, a fresh test database with migrations, regression tests, and formatting/lint. Migration tests upgrade populated historical records. Domain-owned fixtures keep job tests independent of equipment; HTTP tests validate real responses against the checked OpenAPI instead of importing implementation schemas. Tests exercise rollback, access revocation, tenant isolation, policy changes, competing receipt decisions, and seed preservation.
 
-[API quality](../.github/workflows/api-quality.yml) runs on PRs and pushes to `main` using real PostgreSQL and production-browser journeys. The [testing deployment workflow](../.github/workflows/deploy-test.yml) is started by hand from `main` and invokes the same reusable check before building and deploying a release. CI uses a dedicated read-only CleanForce deploy key, removed from the runner after dependency installation. Fork PRs without the secret fail closed. The generated OpenAPI document is uploaded as a workflow artifact.
+[API quality](../.github/workflows/api-quality.yml) runs on PRs and pushes to `main` using real PostgreSQL and production-browser journeys. The locked CleanForce dependency uses anonymous HTTPS in CI and Docker. No deploy key is needed for quality checks or production builds. The [legacy testing workflow](../.github/workflows/deploy-test.yml) still triggers on main and has separate key and reset logic. Keep it isolated from [production](../deploy/production/README.md). The generated OpenAPI document is uploaded as a workflow artifact.
 
 The schema command checks declared scoped foreign keys and obsolete custody triggers; it is not a general comparison of every database object. Review generated migration and contract diffs alongside behavior tests.
 

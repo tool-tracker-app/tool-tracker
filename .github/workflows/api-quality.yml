@@ -2,9 +2,10 @@ name: API quality
 
 on:
   workflow_call:
+    # Compatibility only. The legacy test workflow still passes this unused secret.
     secrets:
       CLEANFORCE_DEPLOY_KEY:
-        required: true
+        required: false
   pull_request:
   push:
     branches: [main]
@@ -55,23 +56,10 @@ jobs:
         with:
           version: "0.13.5"
           enable-cache: false
-      - name: Install locked dependencies with read-only CleanForce access
+      - name: Install locked dependencies over public HTTPS
         env:
-          GITHUB_API_TOKEN: ${{ github.token }}
-          CLEANFORCE_DEPLOY_KEY: ${{ secrets.CLEANFORCE_DEPLOY_KEY }}
-        run: |
-          test -n "$CLEANFORCE_DEPLOY_KEY" || { echo "CLEANFORCE_DEPLOY_KEY is required"; exit 1; }
-          umask 077
-          key="$RUNNER_TEMP/cleanforce-deploy-key"
-          hosts="$RUNNER_TEMP/cleanforce-known-hosts"
-          trap 'rm -f "$key" "$hosts"; git config --global --unset-all url."ssh://git@github.com/recnepspencer/CleanForce".insteadOf || true' EXIT
-          printf '%s\n' "$CLEANFORCE_DEPLOY_KEY" > "$key"
-          # Authenticated and retried: GitHub refuses anonymous API calls from busy shared runners.
-          curl --fail --silent --show-error --retry 5 --retry-all-errors --retry-delay 3 -H "Authorization: Bearer $GITHUB_API_TOKEN" https://api.github.com/meta | jq -r '.ssh_keys[] | "github.com " + .' > "$hosts"
-          grep -q '^github.com ssh-' "$hosts"
-          git config --global url."ssh://git@github.com/recnepspencer/CleanForce".insteadOf "https://github.com/recnepspencer/CleanForce"
-          export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$hosts"
-          uv sync --locked
+          GIT_TERMINAL_PROMPT: "0"
+        run: uv sync --locked
       - name: Apply all migrations to fresh PostgreSQL
         run: uv run --no-sync python manage.py migrate --noinput
       - name: Verify schema, upgrades, contracts, and regression tests
