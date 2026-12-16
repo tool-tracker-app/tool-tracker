@@ -13,7 +13,15 @@ from ninja import Router, Schema
 
 from companies.access import require_member
 
-router = Router(tags=["training"])
+
+class TrainingRouter(Router):
+    # The platform calls a verb-named decorator. Ninja has no HEAD shortcut.
+    def head(self, path, **kwargs):
+        return self.api_operation(["HEAD"], path, **kwargs)
+
+
+router = TrainingRouter(tags=["training"])
+ASSET_PATH = "/companies/{company_id}/training/{revision}/{filename}"
 TYPES = {"mp4": "video/mp4", "vtt": "text/vtt", "jpg": "image/jpeg"}
 
 
@@ -33,7 +41,7 @@ def library(request: HttpRequest, company_id: UUID):
 
 def byte_range(header, size):
     """One inclusive HTTP byte range, including open-ended and suffix requests."""
-    match = re.fullmatch(r"bytes=([0-9]{0,18})-([0-9]{0,18})", header)
+    match = re.fullmatch(r"bytes=([0-9]{0,20})-([0-9]{0,20})", header.strip(), re.IGNORECASE)
     if not match or not any(match.groups()):
         return None
     first, last = match.groups()
@@ -77,13 +85,17 @@ def asset(request: HttpRequest, company_id: UUID, revision: str, filename: str):
     if path.is_symlink() or path.parent.is_symlink() or not path.is_file():
         raise not_found("Training file unavailable.")
     extension = filename.split(".")[1]
-    if extension == "mp4" and "Range" in request.headers:
+    if request.method == "HEAD":
+        response = HttpResponse(
+            content_type=TYPES[extension], headers={"Content-Length": str(path.stat().st_size)}
+        )
+    elif extension == "mp4" and "Range" in request.headers:
         response = video_range(path, request.headers["Range"])
     else:
         response = FileResponse(path.open("rb"), content_type=TYPES[extension])
     if extension == "mp4":
         response["Accept-Ranges"] = "bytes"
-    response["Cache-Control"] = "private, no-store"
+    response["Cache-Control"] = "private, no-store, no-transform"
     response["X-Content-Type-Options"] = "nosniff"
     return response
 
@@ -98,7 +110,16 @@ define_http_endpoint(
 define_http_endpoint(
     router,
     method="get",
-    path="/companies/{company_id}/training/{revision}/{filename}",
+    path=ASSET_PATH,
     endpoint=asset,
     response=bytes,
+)
+
+
+def asset_headers(request: HttpRequest, company_id: UUID, revision: str, filename: str):
+    return asset(request, company_id, revision, filename)
+
+
+define_http_endpoint(
+    router, method="head", path=ASSET_PATH, endpoint=asset_headers, response={200: None}
 )

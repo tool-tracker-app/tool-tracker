@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, Play } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -13,17 +13,56 @@ const duration = (n: number) => Math.floor(n / 60) + ':' + code(n % 60);
 type Lesson = (typeof lessons)[number];
 
 function Player({ lesson, source, next }: { lesson: Lesson; source: string; next?: Lesson }) {
-  const [failed, setFailed] = useState(false);
+  const [playback, setPlayback] = useState<'stream' | 'loading' | 'buffered' | 'failed'>('stream');
+  const [localUrl, setLocalUrl] = useState('');
+  const [showPlayHint, setShowPlayHint] = useState(false);
+  const [resumeAt, setResumeAt] = useState(0);
+
+  // If a media request fails (for example, a rejected byte range), retry once
+  // through a regular same-origin GET. Only hold this lesson while it is open.
+  const buffer = playback === 'loading' || playback === 'buffered';
+  useEffect(() => {
+    if (!buffer) return;
+    const controller = new AbortController();
+    let url: string | undefined;
+    async function load() {
+      try {
+        const response = await fetch(source + '.mp4', {
+          signal: controller.signal,
+          credentials: 'same-origin',
+          cache: 'no-store',
+        });
+        if (response.status !== 200 || response.headers.get('Content-Type')?.split(';')[0] !== 'video/mp4')
+          throw new Error('Expected a complete training video.');
+        const file = new Blob([await response.arrayBuffer()], { type: 'video/mp4' });
+        if (controller.signal.aborted) return;
+        url = URL.createObjectURL(file);
+        setLocalUrl(url);
+        setShowPlayHint(true);
+        setPlayback('buffered');
+      } catch {
+        if (!controller.signal.aborted) setPlayback('failed');
+      }
+    }
+    void load();
+    return () => {
+      controller.abort();
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [buffer, source]);
+
   return (
     <section className="training-player" aria-label="Lesson player">
       <Link to="/app/training">
         <ArrowLeft size={17} /> Back to lessons
       </Link>
       <h2>{lesson.title}</h2>
-      {failed ? (
+      {playback === 'loading' ? (
+        <LoadingState label="Loading video…" />
+      ) : playback === 'failed' ? (
         <ErrorState
-          message="Video unavailable. Refresh the library and try again."
-          onRetry={() => window.location.reload()}
+          message="Couldn’t load this lesson. Check your connection and try again."
+          onRetry={() => setPlayback('loading')}
         />
       ) : (
         <video
@@ -32,12 +71,22 @@ function Player({ lesson, source, next }: { lesson: Lesson; source: string; next
           preload="none"
           poster={source + '.jpg'}
           aria-label={lesson.title}
-          src={source + '.mp4'}
-          onError={() => setFailed(true)}
+          src={playback === 'buffered' ? localUrl : source + '.mp4'}
+          onPlaying={() => setShowPlayHint(false)}
+          onLoadedMetadata={(e) => {
+            if (playback === 'buffered' && resumeAt > 0) e.currentTarget.currentTime = resumeAt;
+          }}
+          onError={(e) => {
+            // A failed caption track must never replace a working video.
+            if (e.target !== e.currentTarget) return;
+            setResumeAt(e.currentTarget.currentTime);
+            setPlayback(playback === 'stream' ? 'loading' : 'failed');
+          }}
         >
           <track kind="captions" srcLang="en" label="English" src={source + '.vtt'} />
         </video>
       )}
+      {playback === 'buffered' && showPlayHint && <p role="status">Video loaded. Press play to continue.</p>}
       <p>{lesson.description}</p>
       {next && (
         <Link to={'?lesson=' + next.id}>

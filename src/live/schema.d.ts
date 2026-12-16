@@ -1407,7 +1407,8 @@ export interface paths {
     post?: never;
     delete?: never;
     options?: never;
-    head?: never;
+    /** Asset Headers */
+    head: operations['config_training_asset_headers'];
     patch?: never;
     trace?: never;
   };
@@ -6301,6 +6302,28 @@ export interface operations {
       };
       /** @description Range not satisfiable */
       416: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  config_training_asset_headers: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        company_id: string;
+        revision: string;
+        filename: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
         headers: {
           [name: string]: unknown;
         };

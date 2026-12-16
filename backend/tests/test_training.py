@@ -55,7 +55,9 @@ def test_only_published_assets(api_client, training):
 def test_video_seeking(api_client, training):
     url = f"{training}/{REVISION}/01.mp4"
     for header, span, data in (
+        ("0-1", "0-1", b"01"),
         ("2-4", "2-4", b"234"),
+        ("0-18446744073709551615", "0-9", b"0123456789"),
         ("8-", "8-9", b"89"),
         ("-3", "7-9", b"789"),
         ("9-200", "9-9", b"9"),
@@ -64,9 +66,29 @@ def test_video_seeking(api_client, training):
         assert response.status_code == 206
         assert response["Content-Range"] == f"bytes {span}/10"
         assert response["Accept-Ranges"] == "bytes"
+        assert "no-transform" in response["Cache-Control"]
         assert int(response["Content-Length"]) == len(data)
         assert b"".join(response.streaming_content) == data
     for invalid in ("10-", "-", "3-1", "-0", "0-1,3-4", "bad"):
         response = api_client.get(url, HTTP_RANGE="bytes=" + invalid)
         assert response.status_code == 416
         assert response["Content-Range"] == "bytes */10"
+
+
+def test_media_metadata_probes_share_access_checks(client, api_client, world, training):
+    url = f"{training}/{REVISION}/01.mp4"
+    assert client.head(url).status_code in (401, 403)
+    assert (
+        api_client.head(
+            f"/api/companies/{world.other_company.pk}/training/{REVISION}/01.mp4"
+        ).status_code
+        == 403
+    )
+    assert api_client.head(f"{training}/{REVISION}/02.mp4").status_code == 404
+    response = api_client.head(url, HTTP_RANGE="bytes=0-1")
+    assert response.status_code == 200
+    assert response.content == b""
+    assert response["Content-Type"] == "video/mp4"
+    assert response["Content-Length"] == "10"
+    assert response["Accept-Ranges"] == "bytes"
+    assert "no-store" in response["Cache-Control"]

@@ -110,9 +110,9 @@ def cache_policy(request, response):
 
     Successful company reads are stored privately and always revalidated: an
     unchanged list answers 304 with no body. Account endpoints and every other
-    response stay uncacheable. Immutable attached photos keep their own policy.
+    response stay uncacheable. Photos and private media keep their explicit policies.
     """
-    if response.get("Cache-Control", "").startswith("private, max-age"):
+    if response.get("Cache-Control", "").startswith(("private, max-age", "private, no-store")):
         return response
     if (
         request.method in {"GET", "HEAD"}
