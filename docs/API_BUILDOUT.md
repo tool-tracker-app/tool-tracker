@@ -19,7 +19,7 @@ Future estimating, reservation scheduling, consumable stock, accounting, and opt
 
 Exercise HTTP contracts with real sessions/CSRF, use small domain-owned factories, and assert outcomes rather than helper call sequences. Validate real responses against the generated OpenAPI schemas. Test authorization independently of database setup where possible. Exercise invalid transitions, tenant isolation, optimistic revisions, replay behavior, concurrent mutations, and audit rollback. Migration tests cover a fresh database and upgrades preserving historical records. Seeding tests verify scenario meaning and repeatability without resetting user changes.
 
-CI uses a dedicated read-only CleanForce deploy key. It does not use a developer's account token. Fork PRs without the secret fail closed; do not switch to `pull_request_target` to run untrusted code with credentials.
+CI installs the pinned public CleanForce commit over anonymous HTTPS. Keep fork PR checks free of deployment credentials.
 
 ## Implemented evidence
 

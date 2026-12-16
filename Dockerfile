@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1
 FROM node:24-bookworm-slim AS web
 WORKDIR /build
 COPY package.json package-lock.json ./
@@ -10,16 +9,12 @@ RUN npm run build
 
 FROM python:3.13-slim-bookworm AS dependencies
 COPY --from=ghcr.io/astral-sh/uv:0.13.5 /uv /usr/local/bin/uv
-RUN apt-get update && apt-get install -y --no-install-recommends git openssh-client \
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app/backend
 COPY backend/pyproject.toml backend/uv.lock ./
 ENV UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
-RUN git config --global url."ssh://git@github.com/recnepspencer/CleanForce".insteadOf "https://github.com/recnepspencer/CleanForce"
-RUN --mount=type=secret,id=cleanforce_key,required=true \
-    --mount=type=secret,id=github_known_hosts,required=true \
-    GIT_SSH_COMMAND="ssh -i /run/secrets/cleanforce_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/run/secrets/github_known_hosts" \
-    uv sync --locked --no-dev
+RUN GIT_TERMINAL_PROMPT=0 uv sync --locked --no-dev
 
 FROM python:3.13-slim-bookworm AS application
 ARG RELEASE_SHA

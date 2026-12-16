@@ -61,6 +61,4 @@ Crews often work where signal is poor, so the app is built for 3G:
 
 Offline users get an explicit connection message. Updates prompt before reloading so forms are not unexpectedly discarded. On iOS, use Share → Add to Home Screen.
 
-The DigitalOcean testing pipeline builds a versioned application container after the complete quality gate, then deploys the API, worker, PostgreSQL and private test email inbox to a Droplet. Nginx serves the frontend and `/api` on the same trusted HTTPS origin. See [deployment operations](deploy/README.md) for releases, backups, test credentials and inbox access. Production SMTP remains deferred.
-
-GitHub Pages cannot serve this backend. Its retired packaging workflow has been replaced by the testing deployment pipeline. Production hosting remains separate from this testing environment.
+See [production releases and recovery](deploy/production/README.md) for the Tool Tracker operator workflow. Production uses a separate persistent host. The [legacy testing pipeline](deploy/README.md) contains destructive testing operations and must stay disabled. GitHub Pages cannot serve the backend.

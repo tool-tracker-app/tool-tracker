@@ -1,0 +1,103 @@
+# Inert. See README.md for approval, rehearsal and installation gates.
+name: Tool Tracker production
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Release the current tested main commit (default is validation only)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    if: github.repository == 'thetooltrackerapp/tool-tracker' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/api-quality.yml
+
+  prepare:
+    needs: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    outputs:
+      eligible: ${{ steps.gate.outputs.eligible }}
+    steps:
+      - name: Check current trunk before queuing
+        id: gate
+        if: vars.PRODUCTION_ENABLED == 'true' && (github.event_name == 'push' || inputs.release)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [[ "$head" == "$GITHUB_SHA" ]]; then echo 'eligible=true' >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.eligible != 'true'
+        with:
+          persist-credentials: false
+      - name: Validate a clean production build without deployment secrets
+        if: steps.gate.outputs.eligible != 'true'
+        run: |
+          set -euo pipefail
+          docker buildx build --platform linux/amd64 --provenance=false --load \
+            --build-arg "RELEASE_SHA=$GITHUB_SHA" -t "tool-tracker:release-$GITHUB_SHA" .
+          docker run --rm --network none "tool-tracker:release-$GITHUB_SHA" \
+            sh -ec 'test -s /app/web/index.html && test -s /app/web/sw.js && python -c "import django, backend_platform"'
+
+  release:
+    needs: prepare
+    if: needs.prepare.outputs.eligible == 'true' && vars.PRODUCTION_ENABLED == 'true'
+    concurrency:
+      group: tool-tracker-production
+      cancel-in-progress: false
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Package the exact commit on an isolated runner
+        run: |
+          set -euo pipefail
+          image="tool-tracker:release-$GITHUB_SHA"
+          docker buildx build --platform linux/amd64 --provenance=false --load \
+            --build-arg "RELEASE_SHA=$GITHUB_SHA" -t "$image" .
+          docker run --rm --network none "$image" \
+            sh -ec 'test -s /app/web/index.html && test -s /app/web/sw.js && python -c "import django, backend_platform"'
+          docker save "$image" | gzip -1 > "$RUNNER_TEMP/release.gz"
+      - name: Recheck current trunk immediately before transfer
+        id: current
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [[ "$head" == "$GITHUB_SHA" ]]; then echo 'send=true' >> "$GITHUB_OUTPUT"; fi
+      - name: Send the release through the pinned connection
+        if: steps.current.outputs.send == 'true'
+        env:
+          HOST: ${{ vars.PRODUCTION_DEPLOY_HOST }}
+          KEY: ${{ secrets.PRODUCTION_DEPLOY_SSH_KEY }}
+          HOSTS: ${{ secrets.PRODUCTION_DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          [[ $HOST =~ ^[a-z0-9][a-z0-9.-]+$ && $GITHUB_SHA =~ ^[0-9a-f]{40}$ ]]
+          [[ $GITHUB_RUN_NUMBER =~ ^[1-9][0-9]{0,11}$ && -n $KEY && -n $HOSTS ]]
+          umask 077
+          temp=$(mktemp -d)
+          trap 'rm -rf -- "$temp"' EXIT
+          printf '%s\n' "$KEY" | tr -d '\r' > "$temp/key"
+          printf '%s\n' "$HOSTS" | tr -d '\r' > "$temp/known_hosts"
+          unset KEY HOSTS
+          ssh-keygen -y -P '' -f "$temp/key" >/dev/null
+          file="$RUNNER_TEMP/release.gz"
+          digest=$(sha256sum "$file" | cut -d' ' -f1)
+          ssh -T -F /dev/null -i "$temp/key" -o BatchMode=yes -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$temp/known_hosts" \
+            -o GlobalKnownHostsFile=/dev/null -o ConnectTimeout=15 -o ServerAliveInterval=30 \
+            "prod-deploy@$HOST" "deploy $GITHUB_SHA $GITHUB_RUN_NUMBER $digest" < "$file"
+          echo "Verified production release \`$GITHUB_SHA\`" >> "$GITHUB_STEP_SUMMARY"
