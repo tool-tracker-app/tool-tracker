@@ -441,8 +441,7 @@
   margin: var(--space-16) 0 0;
   padding: var(--space-13) var(--space-15);
 }
-.experience .transfer-return-date,
-.experience .transfer-overdue-date {
+.experience .transfer-return-date {
   margin-top: var(--space-14);
   display: grid;
   gap: var(--space-9);
@@ -450,9 +449,9 @@
 .experience .transfer-return-date .text-button {
   justify-self: start;
 }
-.experience .transfer-overdue-date {
-  grid-template-columns: auto 1fr;
-  align-items: start;
+.experience .transfer-return-date > span {
+  color: var(--ink);
+  font-size: var(--text-body);
 }
 .experience .worker-pending-review-evidence {
   gap: var(--space-9);

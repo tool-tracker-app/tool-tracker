@@ -1,6 +1,7 @@
 from datetime import timedelta
 from uuid import uuid4
 
+import pytest
 from django.utils import timezone
 
 from equipment.models import CustodyPeriod
@@ -130,38 +131,39 @@ def test_receiving_from_warehouse_requires_a_date_even_on_direct_issue(custody):
     assert CustodyPeriod.objects.filter(asset=asset).count() == 2
 
 
-def test_a_recipient_must_choose_a_date_and_cannot_extend_the_deadline(custody):  # noqa: F811
+@pytest.mark.parametrize(
+    ("previous_days", "chosen_days"),
+    [(3, 0), (3, 2), (3, 3), (3, 14), (-1, 0), (-1, 14), (-1, -1)],
+)
+def test_recipient_sets_their_own_due_date(custody, previous_days, chosen_days):  # noqa: F811
     ctx = custody
-    asset, due = checkout(ctx)
+    asset, _ = checkout(ctx)
+    today = timezone.localdate()
+    previous = open_period(asset)
+    previous.due_on = today + timedelta(days=previous_days)
+    previous.save()
     path, receipt = offer_to_receiver(ctx, asset, ctx.worker)
     missing = ctx.receiver.post(path, receipt, content_type=JSON)
     assert missing.status_code == 409 and missing.json()["code"] == "return_date_required"
-    receipt["expected_return_on"] = str(due + timedelta(days=1))
-    late = ctx.receiver.post(path, receipt, content_type=JSON)
-    assert late.status_code == 409 and late.json()["code"] == "return_extension_required"
-    assert open_period(asset).holder_membership == ctx.world.member
-    assert open_period(asset).due_on == due
-    earlier = due - timedelta(days=1)
-    receipt["expected_return_on"] = str(earlier)
+    assert open_period(asset) == previous
+
+    chosen = today + timedelta(days=chosen_days)
+    receipt["expected_return_on"] = str(chosen)
     accepted = ctx.receiver.post(path, receipt, content_type=JSON)
     assert accepted.status_code == 200, accepted.content
     assert open_period(asset).holder_membership == ctx.receiver_member
-    assert open_period(asset).due_on == earlier
+    assert open_period(asset).due_on == chosen
+    previous.refresh_from_db()
+    assert previous.due_on == today + timedelta(days=previous_days)
+    assert previous.ends_at is not None
 
-
-def test_a_late_tool_can_change_hands_only_with_the_existing_deadline(custody):  # noqa: F811
-    ctx = custody
-    asset, _ = checkout(ctx)
-    period = open_period(asset)
-    period.due_on = timezone.localdate() - timedelta(days=1)
-    period.save()
-    path, receipt = offer_to_receiver(ctx, asset, ctx.worker)
-    receipt["expected_return_on"] = str(timezone.localdate())
-    assert ctx.receiver.post(path, receipt, content_type=JSON).status_code == 409
-    receipt["expected_return_on"] = str(period.due_on)
-    assert ctx.receiver.post(path, receipt, content_type=JSON).status_code == 200
-    assert open_period(asset).due_on == period.due_on
-    assert ctx.receiver.get(f"{ctx.base}/tools/{asset.pk}").json()["overdue"] is True
+    tool = ctx.manager.get(f"{ctx.base}/tools/{asset.pk}").json()
+    assert tool["due_on"] == str(chosen)
+    assert tool["overdue"] is (chosen < today)
+    assert tool["pending_extension_until"] is None
+    queue = ctx.manager.get(f"{ctx.base}/returns-due").json()
+    assert queue["extensions"] == []
+    assert bool(queue["overdue"]) is (chosen < today)
 
 
 def test_a_tool_records_where_it_is_kept(custody):  # noqa: F811

@@ -148,19 +148,11 @@ def propose_handoff(identity, company_id, asset_id, data):
 
 
 def _receipt_date(source, selected):
-    """Receiving a tool can shorten a deadline. Only an approved extension can move it later."""
+    """The new holder sets their own date, even if the previous date has passed."""
     if not selected:
         raise conflict("Choose a return date to accept this tool.", code="return_date_required")
-    # A late tool can still change hands, but it stays overdue.
-    if selected == source.due_on:
-        return selected
-    if selected < timezone.localdate():
+    if selected < timezone.localdate() and selected != source.due_on:
         raise conflict("Pick a return date from today on.", code="return_date_past")
-    if source.due_on and selected > source.due_on:
-        raise conflict(
-            "Keep the current deadline or choose an earlier date. Ask for more time after accepting.",
-            code="return_extension_required",
-        )
     return selected
 
 

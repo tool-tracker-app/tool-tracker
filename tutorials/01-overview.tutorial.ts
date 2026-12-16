@@ -16,10 +16,9 @@ test('1. How Tool Tracker works', async ({ browser }) => {
         .getByRole('button', { name: 'Review and accept' }),
     );
     const review = app.getByRole('dialog', { name: 'Rotary laser level transfer review', exact: true });
-    await s.say(
-      'Jordan chooses a return date before he accepts. He can keep the existing deadline or pick an earlier day.',
-    );
-    await s.tap(review.getByRole('button', { name: /Keep current deadline/ }));
+    await s.say('Choose when you expect to bring it back.');
+    await s.point(review.getByText('You can choose a later date without approval.'), 1800);
+    await s.fill(review.getByLabel('Return by'), day(10));
     await s.tap(review.getByRole('checkbox', { name: 'I have inspected this tool' }));
     await s.tap(review.getByRole('button', { name: 'Accept — take custody', exact: true }));
     await review.waitFor({ state: 'hidden' });

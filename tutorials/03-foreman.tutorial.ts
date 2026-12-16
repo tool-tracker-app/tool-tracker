@@ -69,8 +69,9 @@ test('3. Getting started as a foreman', async ({ browser }) => {
   await s.say(
     'Look the tool over first. If something is wrong, write it in the note, or decline. If it is fine, confirm and accept.',
   );
-  await s.say('Choose when you’ll return the drill. If a deadline is already set, keep it or choose an earlier date.');
-  await s.fill(review.getByLabel('Return by'), day(3));
+  await s.say('Choose when you expect to bring it back.');
+  await s.point(review.getByText('You can choose a later date without approval.'), 1800);
+  await s.fill(review.getByLabel('Return by'), day(12));
   await s.tap(review.getByRole('checkbox', { name: 'I have inspected this tool' }));
   await s.tap(review.getByRole('button', { name: 'Accept — take custody', exact: true }));
   await review.waitFor({ state: 'hidden' });

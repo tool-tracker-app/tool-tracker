@@ -61,13 +61,9 @@ test('8. Checkout, transfers and returns', async ({ browser }) => {
   await s.say(
     'Check that the tool is here and in the condition you expect. Confirm the inspection, then take custody.',
   );
-  await s.say(
-    'You choose the return date when you accept a transfer. Tap Keep current deadline, or choose an earlier day.',
-  );
-  await s.tap(app.getByRole('button', { name: /Keep current deadline/ }));
-  await s.say(
-    'Need it longer? Ask for more time after you accept. Passing a tool to someone else never extends the deadline.',
-  );
+  await s.say('Choose when you expect to bring it back.');
+  await s.point(app.getByText('You can choose a later date without approval.'), 1800);
+  await s.fill(app.getByLabel('Return by'), day(14));
   await s.tap(app.getByRole('checkbox', { name: 'I have inspected this tool' }));
   await s.tap(button('Accept — take custody'));
   await s.say(
