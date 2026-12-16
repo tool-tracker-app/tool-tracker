@@ -103,7 +103,7 @@ test('a failed stream retries only the selected lesson and releases the temporar
   expect(attempts).toBe(2);
 });
 
-test('Safari selects the private playlist and can switch to the same MP4 without losing captions', async ({ page }) => {
+test('Safari automatically falls back without showing format controls or losing captions', async ({ page }) => {
   const { base } = await ownedCompany(page);
   const revision = 'a'.repeat(64);
   const url = base + '/training/' + revision + '/01';
@@ -122,11 +122,11 @@ test('Safari selects the private playlist and can switch to the same MP4 without
   const video = page.locator('video');
   await expect(video).toHaveAttribute('src', url + '.m3u8');
   await expect(video.locator('track')).toHaveAttribute('src', url + '.vtt');
-  await page.getByRole('button', { name: 'Switch to MP4' }).click();
-  await expect(video).toHaveAttribute('src', url + '.mp4');
-  await page.getByRole('button', { name: 'Switch to streaming' }).click();
-  await expect(video).toHaveAttribute('src', url + '.m3u8');
+  const player = page.getByRole('region', { name: 'Lesson player' });
+  await expect(player.getByRole('button')).toHaveCount(0);
   await video.dispatchEvent('error');
   await expect(video).toHaveAttribute('src', url + '.mp4');
   await expect(video.locator('track')).toHaveAttribute('src', url + '.vtt');
+  await expect(player.getByRole('button')).toHaveCount(0);
+  await expect(player.getByRole('status')).toHaveText('Press play to continue.');
 });

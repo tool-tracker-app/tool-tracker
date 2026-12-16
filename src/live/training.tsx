@@ -14,11 +14,10 @@ type Lesson = (typeof lessons)[number];
 
 function Player({ lesson, source, next, hls }: { lesson: Lesson; source: string; next?: Lesson; hls: boolean }) {
   // Desktop Chrome also reports "maybe" for HLS. Keep its working MP4 path.
-  const [nativeHls] = useState(() => {
+  const [usePlaylist, setUsePlaylist] = useState(() => {
     const apple = navigator.vendor.startsWith('Apple') || /iPhone|iPad|iPod/.test(navigator.userAgent);
     return hls && apple && Boolean(document.createElement('video').canPlayType('application/vnd.apple.mpegurl'));
   });
-  const [usePlaylist, setUsePlaylist] = useState(nativeHls);
   const [playback, setPlayback] = useState<'stream' | 'loading' | 'buffered' | 'failed'>('stream');
   const [localUrl, setLocalUrl] = useState('');
   const [showPlayHint, setShowPlayHint] = useState(false);
@@ -99,22 +98,7 @@ function Player({ lesson, source, next, hls }: { lesson: Lesson; source: string;
         </video>
       )}
       {showPlayHint && (playback === 'stream' || playback === 'buffered') && (
-        <p role="status">Press play to continue with the alternate video.</p>
-      )}
-      {nativeHls && (
-        <div>
-          <Button
-            variant="secondary"
-            onClick={() => {
-              setUsePlaylist(!usePlaylist);
-              setPlayback('stream');
-              setShowPlayHint(false);
-              setResumeAt(0);
-            }}
-          >
-            {usePlaylist ? 'Switch to MP4' : 'Switch to streaming'}
-          </Button>
-        </div>
+        <p role="status">Press play to continue.</p>
       )}
       <p>{lesson.description}</p>
       {next && (
