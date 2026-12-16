@@ -102,3 +102,12 @@
 .experience .getting-started + .settings-section {
   margin-top: calc(var(--gap-section) - var(--gap-item));
 }
+.experience .getting-started__training {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  border-top: var(--border-width) solid var(--border);
+  padding: var(--space-16);
+  color: var(--blue);
+  font-weight: var(--weight-semibold);
+}

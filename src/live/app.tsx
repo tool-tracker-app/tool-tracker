@@ -27,6 +27,7 @@ const PeoplePage = lazy(() => import('./people').then((m) => ({ default: m.Peopl
 const JobsPage = lazy(() => import('./jobs').then((m) => ({ default: m.JobsPage })));
 const CatalogPage = lazy(() => import('./catalog').then((m) => ({ default: m.CatalogPage })));
 const SettingsPage = lazy(() => import('./settings').then((m) => ({ default: m.SettingsPage })));
+const TrainingPage = lazy(() => import('./training'));
 const ActivityPage = lazy(() => import('./activity').then((m) => ({ default: m.ActivityPage })));
 const LabelsPage = lazy(() => import('./unit-code-pages').then((m) => ({ default: m.LabelsPage })));
 const CodeLookup = lazy(() => import('./unit-code-pages').then((m) => ({ default: m.CodeLookup })));
@@ -137,6 +138,7 @@ export function App() {
                 <Route path="reconciliations" element={<ReconciliationsPage />} />
               </Route>
               <Route path="settings" element={<SettingsPage />} />
+              <Route path="training" element={<TrainingPage />} />
               <Route path="activity" element={<ActivityPage />} />
             </Route>
           </Route>

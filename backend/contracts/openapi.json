@@ -5833,6 +5833,34 @@
         "title": "SubmissionView",
         "type": "object"
       },
+      "TrainingLibrary": {
+        "properties": {
+          "durations": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Durations",
+            "type": "array"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          }
+        },
+        "required": [
+          "revision",
+          "durations"
+        ],
+        "title": "TrainingLibrary",
+        "type": "object"
+      },
       "VerifySignupInput": {
         "additionalProperties": false,
         "properties": {
@@ -10692,6 +10720,117 @@
         "summary": "Asset Update",
         "tags": [
           "equipment catalog"
+        ]
+      }
+    },
+    "/api/companies/{company_id}/training": {
+      "get": {
+        "operationId": "config_training_library",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingLibrary"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Library",
+        "tags": [
+          "training"
+        ]
+      }
+    },
+    "/api/companies/{company_id}/training/{revision}/{filename}": {
+      "get": {
+        "operationId": "config_training_asset",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "revision",
+            "required": true,
+            "schema": {
+              "title": "Revision",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "filename",
+            "required": true,
+            "schema": {
+              "title": "Filename",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "text/vtt": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "video/mp4": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "206": {
+            "content": {
+              "video/mp4": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Partial content"
+          },
+          "416": {
+            "description": "Range not satisfiable"
+          }
+        },
+        "summary": "Asset",
+        "tags": [
+          "training"
         ]
       }
     },

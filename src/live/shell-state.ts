@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Activity,
+  GraduationCap,
   Boxes,
   BriefcaseBusiness,
   ClipboardList,
@@ -65,6 +66,7 @@ export function useShellDestinations() {
         { label: 'Warehouses', path: '/app/warehouses', icon: Warehouse, enabled: c.can('catalog.manage') },
         { label: 'Catalog', path: '/app/catalog', icon: Library, enabled: c.can('catalog.manage') },
         { label: 'Activity', path: '/app/activity', icon: Activity, enabled: true },
+        { label: 'Training', path: '/app/training', icon: GraduationCap, enabled: true },
       ]
     : [
         { label: 'My tools', path: '/app/mine', icon: Wrench, enabled: c.can('tools.read') },
@@ -82,6 +84,7 @@ export function useShellDestinations() {
           enabled: c.can('tools.read') && c.can('jobs.read'),
         },
         { label: 'Activity', path: '/app/activity', icon: Activity, enabled: true },
+        { label: 'Training', path: '/app/training', icon: GraduationCap, enabled: true },
       ];
   return {
     control,

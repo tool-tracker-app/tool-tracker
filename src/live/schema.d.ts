@@ -1377,6 +1377,40 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/companies/{company_id}/training': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Library */
+    get: operations['config_training_library'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/companies/{company_id}/training/{revision}/{filename}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Asset */
+    get: operations['config_training_asset'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/companies/{company_id}/update': {
     parameters: {
       query?: never;
@@ -3712,6 +3746,13 @@ export interface components {
       submitted_at: string;
       /** Suggested Type Id */
       suggested_type_id: string | null;
+    };
+    /** TrainingLibrary */
+    TrainingLibrary: {
+      /** Durations */
+      durations: number[];
+      /** Revision */
+      revision: string | null;
     };
     /** VerifySignupInput */
     VerifySignupInput: {
@@ -6200,6 +6241,70 @@ export interface operations {
         content: {
           'application/json': components['schemas']['AssetView'];
         };
+      };
+    };
+  };
+  config_training_library: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        company_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TrainingLibrary'];
+        };
+      };
+    };
+  };
+  config_training_asset: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        company_id: string;
+        revision: string;
+        filename: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'image/jpeg': string;
+          'text/vtt': string;
+          'video/mp4': string;
+        };
+      };
+      /** @description Partial content */
+      206: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'video/mp4': string;
+        };
+      };
+      /** @description Range not satisfiable */
+      416: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
     };
   };

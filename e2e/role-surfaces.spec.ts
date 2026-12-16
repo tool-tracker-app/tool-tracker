@@ -21,6 +21,7 @@ const cases = [
       'Warehouses',
       'Catalog',
       'Activity',
+      'Training',
       'Settings',
     ],
   },
@@ -39,6 +40,7 @@ const cases = [
       'Warehouses',
       'Catalog',
       'Activity',
+      'Training',
       'Settings',
     ],
   },
@@ -47,7 +49,7 @@ const cases = [
     manage: false,
     people: false,
     home: 'My tools',
-    pages: ['My tools', 'Checkout', 'My jobs', 'Foremen', 'Activity'],
+    pages: ['My tools', 'Checkout', 'My jobs', 'Foremen', 'Activity', 'Training'],
   },
   {
     // A foreman who manages a warehouse works from its Queue in the control room.
@@ -56,7 +58,7 @@ const cases = [
     manage: false,
     people: false,
     home: 'Queue',
-    pages: ['Queue', 'Inventory', 'My tools', 'Checkout', 'My jobs', 'Foremen', 'Activity'],
+    pages: ['Queue', 'Inventory', 'My tools', 'Checkout', 'My jobs', 'Foremen', 'Activity', 'Training'],
   },
 ];
 
@@ -100,6 +102,7 @@ for (const item of cases)
         ['/app/reconciliations', 'Reconciliation', item.manage],
         // The control room shows the company audit log; the field shell shows the person's movement record.
         ['/app/activity', /^(Audit log|Movement record)$/, true],
+        ['/app/training', 'Training', true],
         ['/app/settings', 'Settings', true],
       ] as const;
       for (const [url, heading, permitted] of routes) {

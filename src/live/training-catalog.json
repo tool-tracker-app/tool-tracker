@@ -1,0 +1,104 @@
+{
+  "lessons": [
+    {
+      "id": 1,
+      "title": "How Tool Tracker works",
+      "audience": "Everyone",
+      "description": "Follow a laser level from checkout to a second crew and back to the warehouse."
+    },
+    {
+      "id": 2,
+      "title": "Set up your company",
+      "audience": "Admins",
+      "description": "Set up company preferences, warehouses, jobs, roles and invitations."
+    },
+    {
+      "id": 3,
+      "title": "Getting started as a foreman",
+      "audience": "Foremen",
+      "description": "Accept your invitation, find tools on your phone and review an incoming transfer."
+    },
+    {
+      "id": 4,
+      "title": "Getting started as a manager",
+      "audience": "Managers",
+      "description": "Approve requests, receive returns and find the person responsible for a tool."
+    },
+    {
+      "id": 5,
+      "title": "Adding tools and equipment",
+      "audience": "Managers",
+      "description": "Register two identical drills, then create a category for laptops."
+    },
+    {
+      "id": 6,
+      "title": "Collecting equipment in the field",
+      "audience": "Everyone",
+      "description": "Report existing equipment, ask questions and match or register each item during rollout."
+    },
+    {
+      "id": 7,
+      "title": "Creating and printing tool labels",
+      "audience": "Managers",
+      "description": "Use your own unit codes, print a sheet of QR labels and replace a single sticker."
+    },
+    {
+      "id": 8,
+      "title": "Checkout, transfers and returns",
+      "audience": "Foremen",
+      "description": "Decline the wrong tool, request the right one and hand it to another crew."
+    },
+    {
+      "id": 9,
+      "title": "Scanning and confirming codes",
+      "audience": "Everyone",
+      "description": "Type or scan a label, handle a mismatch and review a photo confirmation."
+    },
+    {
+      "id": 10,
+      "title": "Managing jobs and crews",
+      "audience": "Managers",
+      "description": "Assign people, see their equipment and archive a completed job."
+    },
+    {
+      "id": 11,
+      "title": "Due dates and extensions",
+      "audience": "Everyone",
+      "description": "Extend a return date, see office notifications and follow up on overdue tools."
+    },
+    {
+      "id": 12,
+      "title": "Damaged, lost and retired equipment",
+      "audience": "Everyone",
+      "description": "Report damage or loss, log repairs, recover a tool and retire old equipment."
+    },
+    {
+      "id": 13,
+      "title": "Reconciliation and incorrect records",
+      "audience": "Managers",
+      "description": "Correct a holder, resolve a missing tool and compare duplicate records before merging."
+    }
+  ],
+  "playlists": [
+    {
+      "name": "All lessons",
+      "ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+    },
+    {
+      "name": "Foreman essentials",
+      "ids": [1, 3, 8, 9]
+    },
+    {
+      "name": "Manager essentials",
+      "ids": [1, 4, 5, 7, 10, 11]
+    },
+    {
+      "name": "Company rollout",
+      "ids": [2, 5, 6, 7]
+    },
+    {
+      "name": "Troubleshooting",
+      "ids": [12, 13]
+    }
+  ]
+}

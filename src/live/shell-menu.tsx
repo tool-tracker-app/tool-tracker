@@ -11,7 +11,7 @@ import type { ShellDestination, useShellAccount } from './shell-state';
 type Account = ReturnType<typeof useShellAccount>;
 
 /** Pages that set the company up rather than run its day; the menu lists them under "Setup". */
-const setupPaths = ['/app/warehouses', '/app/catalog', '/app/activity', '/app/settings'];
+const setupPaths = ['/app/warehouses', '/app/catalog', '/app/activity', '/app/training', '/app/settings'];
 
 /**
  * The tab bar's Menu: every page by name, the account and its commands, in one full screen above

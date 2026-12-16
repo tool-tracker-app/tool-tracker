@@ -576,17 +576,21 @@ export function Invitation() {
   if (accepted)
     return (
       <AuthLayout title="Invitation accepted" description={`Your access to ${accepted.name} is ready.`}>
-        <AccountForm
-          label="Open workspace"
-          pendingLabel="Opening workspace…"
-          submit={async () => {
-            const updated = await refresh();
-            const membership = updated?.memberships.find((member) => member.membership_id === accepted.membershipId);
-            if (!membership) throw new Error('Your access could not be loaded. Please try again.');
-            chooseCompany(membership.company_id);
-            navigate('/app', { replace: true });
-          }}
-        />
+        {['/app', '/app/training'].map((destination, i) => (
+          <AccountForm
+            key={destination}
+            variant={i ? 'secondary' : undefined}
+            label={i ? 'Watch training videos' : 'Open workspace'}
+            pendingLabel="Opening workspace…"
+            submit={async () => {
+              const updated = await refresh();
+              const membership = updated?.memberships.find((member) => member.membership_id === accepted.membershipId);
+              if (!membership) throw new Error('Your access could not be loaded. Please try again.');
+              chooseCompany(membership.company_id);
+              navigate(destination, { replace: true });
+            }}
+          />
+        ))}
       </AuthLayout>
     );
   return (

@@ -1,0 +1,104 @@
+"""Read-only, shared training library. Company uploads use UUID-prefixed keys."""
+
+import json
+import re
+from pathlib import Path
+from uuid import UUID
+
+from backend_platform.api import define_http_endpoint, not_found
+from cleanforce_identity.users.facade import current_identity
+from django.conf import settings
+from django.http import FileResponse, HttpRequest, HttpResponse, StreamingHttpResponse
+from ninja import Router, Schema
+
+from companies.access import require_member
+
+router = Router(tags=["training"])
+TYPES = {"mp4": "video/mp4", "vtt": "text/vtt", "jpg": "image/jpeg"}
+
+
+class TrainingLibrary(Schema):
+    revision: str | None
+    durations: list[int]
+
+
+def library(request: HttpRequest, company_id: UUID):
+    require_member(current_identity(request), company_id, "company.read")
+    try:
+        manifest = (Path(settings.MEDIA_ROOT) / "training/current.json").read_text()
+    except FileNotFoundError:
+        return TrainingLibrary(revision=None, durations=[])
+    return TrainingLibrary.model_validate(json.loads(manifest))
+
+
+def byte_range(header, size):
+    """One inclusive HTTP byte range, including open-ended and suffix requests."""
+    match = re.fullmatch(r"bytes=([0-9]{0,18})-([0-9]{0,18})", header)
+    if not match or not any(match.groups()):
+        return None
+    first, last = match.groups()
+    start = int(first) if first else max(0, size - int(last))
+    end = min(size - 1, int(last)) if first and last else size - 1
+    return (start, end) if start <= end else None
+
+
+def chunks(path, start, remaining):
+    with path.open("rb") as stream:
+        stream.seek(start)
+        while remaining and (chunk := stream.read(min(remaining, 65536))):
+            yield chunk
+            remaining -= len(chunk)
+
+
+def video_range(path, header):
+    size = path.stat().st_size
+    span = byte_range(header, size)
+    if span is None:
+        return HttpResponse(status=416, headers={"Content-Range": f"bytes */{size}"})
+    start, end = span
+    length = end - start + 1
+    return StreamingHttpResponse(
+        chunks(path, start, length),
+        status=206,
+        content_type=TYPES["mp4"],
+        headers={"Content-Range": f"bytes {start}-{end}/{size}", "Content-Length": str(length)},
+    )
+
+
+def asset(request: HttpRequest, company_id: UUID, revision: str, filename: str):
+    current = library(request, company_id)
+    if (
+        revision != current.revision
+        or not re.fullmatch("[a-f0-9]{64}", revision)
+        or not re.fullmatch(r"(0[1-9]|1[0-3])\.(mp4|vtt|jpg)", filename)
+    ):
+        raise not_found("Training file unavailable.")
+    path = Path(settings.MEDIA_ROOT) / "training" / revision / filename
+    if path.is_symlink() or path.parent.is_symlink() or not path.is_file():
+        raise not_found("Training file unavailable.")
+    extension = filename.split(".")[1]
+    if extension == "mp4" and "Range" in request.headers:
+        response = video_range(path, request.headers["Range"])
+    else:
+        response = FileResponse(path.open("rb"), content_type=TYPES[extension])
+    if extension == "mp4":
+        response["Accept-Ranges"] = "bytes"
+    response["Cache-Control"] = "private, no-store"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+define_http_endpoint(
+    router,
+    method="get",
+    path="/companies/{company_id}/training",
+    endpoint=library,
+    response=TrainingLibrary,
+)
+define_http_endpoint(
+    router,
+    method="get",
+    path="/companies/{company_id}/training/{revision}/{filename}",
+    endpoint=asset,
+    response=bytes,
+)

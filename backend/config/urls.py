@@ -10,12 +10,13 @@ from equipment.catalog_api import router as catalog_router
 from equipment.intake_api import router as intake_router
 from equipment.operations_api import router as operations_router
 from evidence.api import router as evidence_router
-from evidence.openapi import describe_photo_download
+from evidence.openapi import describe_streams
 from work.api import router as work_router
 
 from .api import router as session_router
 from .health import readiness
 from .read_api import router as read_router
+from .training import router as training_router
 
 api = create_api(title="Tool Tracker API", version="0.1.0")
 api.add_router("", identity_router)
@@ -30,7 +31,8 @@ api.add_router("", company_router)
 api.add_router("", work_router)
 api.add_router("", evidence_router)
 api.add_router("", read_router)
-describe_photo_download(api)
+api.add_router("", training_router)
+describe_streams(api)
 
 urlpatterns = [
     path("healthz", readiness),

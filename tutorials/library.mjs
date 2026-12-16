@@ -1,70 +1,13 @@
 import { execFileSync } from 'node:child_process';
-import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, copyFile, readdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 const out = resolve('artifacts/tutorials/Tool Tracker');
-const titles = [
-  [
-    'How Tool Tracker works',
-    'Everyone',
-    'Follow a laser level from checkout to a second crew and back to the warehouse.',
-  ],
-  ['Set up your company', 'Admins', 'Set up company preferences, warehouses, jobs, roles and invitations.'],
-  [
-    'Getting started as a foreman',
-    'Foremen',
-    'Accept your invitation, find tools on your phone and review an incoming transfer.',
-  ],
-  [
-    'Getting started as a manager',
-    'Managers',
-    'Approve requests, receive returns and find the person responsible for a tool.',
-  ],
-  ['Adding tools and equipment', 'Managers', 'Register two identical drills, then create a category for laptops.'],
-  [
-    'Collecting equipment in the field',
-    'Everyone',
-    'Report existing equipment, ask questions and match or register each item during rollout.',
-  ],
-  [
-    'Creating and printing tool labels',
-    'Managers',
-    'Use your own unit codes, print a sheet of QR labels and replace a single sticker.',
-  ],
-  [
-    'Checkout, transfers and returns',
-    'Foremen',
-    'Decline the wrong tool, request the right one and hand it to another crew.',
-  ],
-  [
-    'Scanning and confirming codes',
-    'Everyone',
-    'Type or scan a label, handle a mismatch and review a photo confirmation.',
-  ],
-  ['Managing jobs and crews', 'Managers', 'Assign people, see their equipment and archive a completed job.'],
-  [
-    'Due dates and extensions',
-    'Everyone',
-    'Extend a return date, see office notifications and follow up on overdue tools.',
-  ],
-  [
-    'Damaged, lost and retired equipment',
-    'Everyone',
-    'Report damage or loss, log repairs, recover a tool and retire old equipment.',
-  ],
-  [
-    'Reconciliation and incorrect records',
-    'Managers',
-    'Correct a holder, resolve a missing tool and compare duplicate records before merging.',
-  ],
-];
-const groups = [
-  ['All lessons', titles.map((_, i) => i + 1)],
-  ['Foreman essentials', [1, 3, 8, 9]],
-  ['Manager essentials', [1, 4, 5, 7, 10, 11]],
-  ['Company rollout', [2, 5, 6, 7]],
-  ['Troubleshooting', [12, 13]],
-];
+const catalog = JSON.parse(await readFile(new URL('../src/live/training-catalog.json', import.meta.url), 'utf8'));
+const titles = catalog.lessons.map(({ title, audience, description }) => [title, audience, description]);
+const groups = catalog.playlists.map(({ name, ids }) => [name, ids]);
+const online = resolve('artifacts/tutorials/online');
+await mkdir(online, { recursive: true });
 const files = await readdir(out);
 const seconds = (stamp) => stamp.split(':').reduce((a, b) => a * 60 + Number(b), 0);
 const lessons = [];
@@ -122,10 +65,14 @@ for (const [i, [title, audience, description]] of titles.entries()) {
     'mjpeg',
     '-',
   ]);
+  await copyFile(resolve(out, file), resolve(online, code + '.mp4'));
+  await writeFile(resolve(online, code + '.vtt'), captions);
+  await writeFile(resolve(online, code + '.jpg'), frame);
   const poster = 'data:image/jpeg;base64,' + frame.toString('base64');
   lessons.push({ id, code, title, audience, description, file, duration, cues, poster });
   console.log(code, Math.round(duration) + 's', cues.length + ' steps');
 }
+await writeFile(resolve(online, 'durations.json'), JSON.stringify(lessons.map((l) => Math.round(l.duration))));
 for (const [name, ids] of groups) {
   const playlist = ids
     .map((id) => lessons[id - 1])

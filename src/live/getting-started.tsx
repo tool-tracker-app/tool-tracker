@@ -96,6 +96,9 @@ export function GettingStarted({ steps }: { steps: Step[] }) {
           </li>
         ))}
       </ol>
+      <Link to="/app/training" className="getting-started__training">
+        Watch training videos <ChevronRight size={16} aria-hidden="true" />
+      </Link>
     </section>
   );
 }

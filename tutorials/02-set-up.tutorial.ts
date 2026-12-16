@@ -22,7 +22,7 @@ test('2. Set up your company', async ({ browser }) => {
   await s.tap(app.getByRole('link', { name: 'Open settings' }));
   await app.getByRole('heading', { name: 'Settings', exact: true }).waitFor();
   await s.say('Check the company name and add your address, then save.');
-  await s.type(app.getByLabel('Address', { exact: true }), '412 Garfield Avenue, Denver');
+  await s.type(app.getByLabel('Address', { exact: true }), '112 Example Lane, Sampleton');
   await s.tap(button('Save company'));
   await s.say(
     'Field inventory collection lets foremen submit tools they already have in their trucks, for a manager to review. Turn it on while you are getting started.',

@@ -19,7 +19,7 @@ const person = (name: string, role: Person['role']): Person => ({
   password,
 });
 
-export const company = 'Nelson Electric';
+export const company = 'Kestrel Ridge Electric';
 export const catalog = [
   { photo: 'hammer-drill', category: 'Drills', name: 'Hammer drill', manufacturer: 'Makita', model: 'XPH14', units: 3 },
   {
