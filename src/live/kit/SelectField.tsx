@@ -2,6 +2,7 @@ import {
   Fragment,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -136,22 +137,21 @@ export function SelectField({
   const overlayStyle = useListboxOverlay(!isSheet && open, fieldRef, listRef);
   useModalFocusTrap(open && isSheet, () => close(true), sheetRef);
 
-  useEffect(() => {
+  // Set initial focus before paint. A queued frame can take focus back from a
+  // different workspace just as the user presses Enter to choose it.
+  useLayoutEffect(() => {
     if (!open) return;
-    const selectedIndex = filtered.findIndex((option) => option.value === value);
-    setActiveIndex(selectedIndex >= 0 ? selectedIndex : 0);
-  }, [filtered, open, value]);
-
-  useEffect(() => {
-    if (!open || !isSheet) return;
-    if (document.activeElement === sheetSearchRef.current) return;
-    const activeOption = filtered[activeIndex];
-    if (!activeOption) return;
-    const activeOptionElement = optionRefs.current.get(activeOption.value);
-    if (document.activeElement === activeOptionElement) return;
-    const frame = window.requestAnimationFrame(() => activeOptionElement?.focus());
-    return () => window.cancelAnimationFrame(frame);
-  }, [activeIndex, filtered, isSheet, open]);
+    const index = Math.max(
+      0,
+      filtered.findIndex((option) => option.value === value),
+    );
+    setActiveIndex(index);
+    if (!isSheet || document.activeElement === sheetSearchRef.current) return;
+    const option = filtered[index];
+    if (option && !sheetRef.current?.querySelector('[role="option"]:focus')) {
+      optionRefs.current.get(option.value)?.focus();
+    }
+  }, [filtered, isSheet, open, value]);
 
   useEffect(() => {
     if (!open) return;

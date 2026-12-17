@@ -36,7 +36,10 @@ test('workspace changes leave old details behind and a revoked workspace does no
       .getByRole('listbox', { name: 'Workspace', exact: true })
       .locator(`[data-value="${second.id}"]`);
     await recovery.focus();
-    await recovery.press('Enter');
+    // Let the opening frame finish. Enter must act on the option the user focused.
+    await actor.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+    await expect(recovery).toBeFocused();
+    await actor.keyboard.press('Enter');
     await expect(actor).toHaveURL(/\/app\/operations$/);
     await expect(actor.getByRole('heading', { name: 'Queue', exact: true })).toBeVisible();
     await expect(actor.getByRole('dialog', { name: 'Tool details', exact: true })).toHaveCount(0);
