@@ -193,7 +193,8 @@ test('submitting a signup keeps the open crop and shows company branding on phon
 test('desktop account actions align and Checkout filters fit the screen', async ({ page }) => {
   await ownedCompany(page);
   await page.setViewportSize({ width: 1920, height: 908 });
-  await page.goto('/app');
+  await page.goto('/app/operations');
+  await expect(page.getByRole('heading', { name: 'Queue', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Open account menu' }).click();
   const account = page.getByRole('dialog');
   const actions = [
