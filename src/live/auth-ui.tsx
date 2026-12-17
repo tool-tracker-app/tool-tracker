@@ -4,6 +4,8 @@ import {
   Suspense,
   useEffect,
   useId,
+  useImperativeHandle,
+  type Ref,
   useRef,
   useState,
   type FormEvent,
@@ -140,7 +142,15 @@ export type LogoChoice = { id?: string | null; file?: File };
 const LOGO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 /** Optional company logo, shaped and cropped for its slots; the form uploads `file` when it submits. */
-export function LogoField({ value, onChange }: { value: LogoChoice; onChange: (value: LogoChoice) => void }) {
+export function LogoField({
+  value,
+  onChange,
+  readChoice,
+}: {
+  value: LogoChoice;
+  onChange: (value: LogoChoice) => void;
+  readChoice?: Ref<() => Promise<LogoChoice>>;
+}) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const [error, setError] = useState('');
@@ -148,6 +158,16 @@ export function LogoField({ value, onChange }: { value: LogoChoice; onChange: (v
   // The chosen file stays uncropped, so adjusting again starts from the full image.
   const [original, setOriginal] = useState<File>();
   const [editing, setEditing] = useState('');
+  const renderCrop = useRef<() => Promise<File>>(null);
+  // Submitting either signup form accepts the visible crop, just like "Use logo".
+  useImperativeHandle(readChoice, () => async () => {
+    if (!editing) return value;
+    if (!renderCrop.current) throw new Error('Wait for the logo preview to load and try again.');
+    const choice = { file: await renderCrop.current() };
+    setEditing('');
+    onChange(choice);
+    return choice;
+  });
   useEffect(() => {
     if (!value.file) {
       setPreview(value.id ? `/api/logos/${value.id}` : '');
@@ -181,6 +201,7 @@ export function LogoField({ value, onChange }: { value: LogoChoice; onChange: (v
         <Suspense fallback={<LoadingState label="Opening the logo editor…" />}>
           <LogoCropper
             source={editing}
+            renderCrop={renderCrop}
             onCancel={() => setEditing('')}
             onDone={(file) => {
               setEditing('');

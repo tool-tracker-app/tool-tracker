@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import type { LogoChoice } from './auth-ui';
 import { api, ApiError, requestKey, result } from './client';
@@ -29,6 +29,19 @@ export async function saveLogo(choice: LogoChoice, signup_code = '') {
       },
     }),
   ).id;
+}
+
+export function useFormLogo(setLogo: (choice: LogoChoice) => void) {
+  const readChoice = useRef<() => Promise<LogoChoice>>(null);
+  async function upload(signupCode = '') {
+    if (!readChoice.current) throw new Error('Wait for the logo field to load and try again.');
+    const choice = await readChoice.current();
+    const id = await saveLogo(choice, signupCode);
+    // A retry can reuse the upload even if creating the account or company failed.
+    if (choice.file && !choice.id) setLogo({ ...choice, id });
+    return id;
+  }
+  return { readChoice, upload };
 }
 
 type SignupDraft = { name: string; email: string; signup_code: string; company_name: string; logo_id: string | null };

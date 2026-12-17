@@ -94,28 +94,12 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
-.experience .account-sheet-action,
-.experience .account-sheet-sign-out {
+.experience .account-sheet-action {
   gap: var(--space-10);
   justify-content: flex-start;
+  text-align: left;
 }
-.experience .account-sheet-action {
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-field);
-  color: var(--ink-2);
-  cursor: pointer;
-  font: inherit;
-  min-height: var(--space-44);
-  padding: 0 var(--space-12);
-  width: 100%;
-}
-.experience .account-sheet-action:hover {
-  background: var(--hover);
-  color: var(--ink);
-}
-.experience .account-sheet-action svg,
-.experience .account-sheet-sign-out svg {
+.experience .account-sheet-action svg {
   color: var(--dim);
   height: var(--space-18);
   width: var(--space-18);

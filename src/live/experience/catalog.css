@@ -404,7 +404,7 @@
   border: var(--space-1) solid var(--border-strong);
   border-radius: var(--space-32) var(--space-32) var(--space-46) var(--space-46);
   bottom: 0;
-  box-shadow: 0 -var(--space-30) var(--space-70) -var(--space-20) var(--shadow);
+  box-shadow: var(--elevation-overlay);
   left: 0;
   max-height: var(--space-690);
   overflow-y: auto;
@@ -533,6 +533,43 @@
   height: var(--space-50);
   margin: var(--space-8) var(--space-20) 0;
   width: calc(100% - var(--space-40));
+}
+@media (min-width: 921px) {
+  .experience .worker-filter-layer {
+    display: grid;
+    place-items: center;
+  }
+  .experience .worker-filter-sheet {
+    position: relative;
+    inset: auto;
+    display: flex;
+    flex-direction: column;
+    width: var(--space-520);
+    max-height: calc(100dvh - var(--space-48));
+    padding: var(--space-24);
+    border-radius: var(--radius-card);
+    overflow: hidden;
+  }
+  .experience .worker-filter-sheet .worker-sheet-handle {
+    display: none;
+  }
+  .experience .worker-filter-heading {
+    align-items: center;
+    padding: 0;
+  }
+  .experience .worker-filter-scroll {
+    overflow-y: auto;
+    padding: var(--space-20) 0;
+  }
+  .experience .worker-filter-done {
+    align-self: flex-end;
+    flex: none;
+    height: var(--control-height);
+    width: auto;
+    margin: 0;
+    padding-inline: var(--space-28);
+    cursor: pointer;
+  }
 }
 @media (max-width: 360px) {
   .experience .worker-checkout-heading {

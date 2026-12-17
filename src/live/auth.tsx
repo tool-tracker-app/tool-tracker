@@ -1,5 +1,5 @@
 import {
-  saveLogo,
+  useFormLogo,
   useCompanySetupState,
   useInvitationState,
   useLoginState,
@@ -170,6 +170,7 @@ function FindInvitation({ sent, setSent, draft, setDraft, next, findInvitation }
 }
 function SignupForm(state: SignupState) {
   const { sent, setSent, draft, setDraft, logo, setLogo, next, invitation, send } = state;
+  const { readChoice, upload } = useFormLogo(setLogo);
   return (
     <AuthLayout
       title={sent ? 'Check your email' : invitation ? 'Create your account' : 'Set up your company'}
@@ -213,16 +214,14 @@ function SignupForm(state: SignupState) {
                 return_to: '/signup',
                 signup_code,
                 company_name: text(f, 'company_name'),
-                logo_id: await saveLogo(logo, signup_code),
+                logo_id: await upload(signup_code),
               });
             }
             const values = { ...draft, name: text(f, 'name'), email: text(f, 'email') };
             if (!invitation) {
               values.signup_code = text(f, 'signup_code');
               values.company_name = text(f, 'company_name');
-              values.logo_id = await saveLogo(logo, values.signup_code);
-              // Keep the stored logo so a resend or retry does not upload it again.
-              if (logo.file) setLogo({ ...logo, id: values.logo_id });
+              values.logo_id = await upload(values.signup_code);
             }
             await send(values);
             setDraft(values);
@@ -260,7 +259,7 @@ function SignupForm(state: SignupState) {
                 maxLength={200}
                 defaultValue={draft.company_name}
               />
-              <LogoField value={logo} onChange={setLogo} />
+              <LogoField readChoice={readChoice} value={logo} onChange={setLogo} />
             </>
           )}
         </AccountForm>
@@ -429,6 +428,7 @@ export function CompanySetup() {
     ownerElse,
     setOwnerElse,
   } = useCompanySetupState();
+  const { readChoice, upload } = useFormLogo(setLogo);
   const pending = signup?.pending;
   if (loading)
     return (
@@ -470,9 +470,7 @@ export function CompanySetup() {
         label="Create company"
         pendingLabel="Creating workspace…"
         submit={async (f) => {
-          const logo_id = await saveLogo(logo);
-          // A stored logo is reused if creating the company has to be retried.
-          if (logo.file) setLogo({ ...logo, id: logo_id });
+          const logo_id = await upload();
           const company = result(
             await api.POST('/api/companies', {
               body: {
@@ -512,7 +510,7 @@ export function CompanySetup() {
           required
           defaultValue={pending?.company_name}
         />
-        <LogoField value={logo} onChange={setLogo} />
+        <LogoField readChoice={readChoice} value={logo} onChange={setLogo} />
         <Field label="Your name" name="name" autoComplete="name" maxLength={120} required defaultValue={signup?.name} />
         <fieldset className="auth-choice">
           <legend>Company owner</legend>

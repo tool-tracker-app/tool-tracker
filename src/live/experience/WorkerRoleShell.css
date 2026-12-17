@@ -97,8 +97,7 @@
   /* Backwards only: a fill that outlasts the fade would trap the page's dialogs under the tab bar. */
   animation: worker-fade-in var(--duration-260) ease backwards;
   margin-inline: auto;
-  min-height: 100dvh;
-  padding-top: env(safe-area-inset-top);
+  flex: 1;
   /* Room for the tab bar and the floating add action above it. */
   padding-bottom: calc(var(--tab-bar-height) + env(safe-area-inset-bottom) + var(--space-80));
   width: min(100%, var(--worker-content-max));

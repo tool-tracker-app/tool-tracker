@@ -60,19 +60,12 @@ export function Shell() {
       )}
     </>
   );
-  if (!control)
-    return (
-      <div className="worker-app-shell">
-        {content}
-        {phoneChrome}
-      </div>
-    );
-  return (
-    <div className="app-shell">
-      <header className="app-header">
-        <Link className="wordmark" to="/app">
-          <CompanyMark logoId={account.logoId} name={account.companyName} />
-        </Link>
+  const header = (
+    <header className="app-header">
+      <Link className="wordmark" to="/app">
+        <CompanyMark logoId={account.logoId} name={account.companyName} />
+      </Link>
+      {control && (
         <div className="desktop-header-account">
           <AccountMenu
             account={account}
@@ -82,7 +75,20 @@ export function Shell() {
             onOpenChange={shell.setAccountOpen}
           />
         </div>
-      </header>
+      )}
+    </header>
+  );
+  if (!control)
+    return (
+      <div className="worker-app-shell">
+        {header}
+        {content}
+        {phoneChrome}
+      </div>
+    );
+  return (
+    <div className="app-shell">
+      {header}
       <div className="shell-body">
         <aside className="side-nav" aria-label="Main">
           <nav className="side-nav-links" aria-label="Main navigation">

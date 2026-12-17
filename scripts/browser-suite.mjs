@@ -95,7 +95,6 @@ async function requireFreePort(port) {
 // company, so Playwright workers share the backend and run in parallel.
 const name = `nelson_browser_${process.pid}_${randomBytes(6).toString('hex')}`;
 const artifactDir = resolve(root, 'artifacts/browser-runs', name);
-const procoreStubPort = 8099;
 await mkdir(resolve(artifactDir, 'mail'), { recursive: true });
 const env = {
   ...process.env,
@@ -113,11 +112,6 @@ const env = {
   NELSON_BROWSER_DIST: resolve(artifactDir, 'web'),
   NELSON_MAIL_ROOT: resolve(artifactDir, 'mail'),
   NELSON_MEDIA_ROOT: resolve(artifactDir, 'media'),
-  // The Procore scenario serves a stand-in Procore here; nothing else calls it.
-  PROCORE_CLIENT_ID: 'browser-suite',
-  PROCORE_CLIENT_SECRET: 'browser-suite-secret',
-  PROCORE_API_URL: `http://127.0.0.1:${procoreStubPort}`,
-  PROCORE_LOGIN_URL: `http://127.0.0.1:${procoreStubPort}`,
 };
 const log = createWriteStream(resolve(artifactDir, 'api.log'));
 const workerLog = createWriteStream(resolve(artifactDir, 'worker.log'));
@@ -132,7 +126,7 @@ let apis = [],
   failed = false;
 try {
   console.log(`Diagnostics: ${artifactDir}`);
-  for (const port of [8002, 4173, procoreStubPort, ...apiPorts]) await requireFreePort(port);
+  for (const port of [8002, 4173, ...apiPorts]) await requireFreePort(port);
   await Promise.all([
     cp(resolve(root, 'dist'), env.NELSON_BROWSER_DIST, { recursive: true }),
     run(python, ['backend/scripts/browser_database.py', 'create', name], env).then(() => (created = true)),

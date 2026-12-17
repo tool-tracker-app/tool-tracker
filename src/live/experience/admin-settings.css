@@ -31,10 +31,6 @@
   margin-top: 0;
   padding: var(--space-12) var(--space-16);
 }
-.experience .procore-status {
-  display: grid;
-  gap: var(--space-12);
-}
 .experience .settings-muted {
   color: var(--muted);
   margin: 0;

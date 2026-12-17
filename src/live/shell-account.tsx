@@ -90,14 +90,19 @@ export function AccountMenu({
             )}
             <ThemeToggle theme={theme} onToggleTheme={onToggleTheme} />
             {settings ? (
-              <Link className="account-sheet-action" aria-label="Open settings" to="/app/settings" onClick={close}>
+              <Link
+                className="button button--ghost account-sheet-action"
+                aria-label="Open settings"
+                to="/app/settings"
+                onClick={close}
+              >
                 <Settings aria-hidden="true" />
                 <span>Settings</span>
               </Link>
             ) : null}
-            <AccountPassword className="account-sheet-action" />
+            <AccountPassword className="button button--ghost account-sheet-action" />
             <Button
-              className="account-sheet-sign-out"
+              className="account-sheet-action"
               variant="ghost"
               disabled={account.refreshing}
               aria-busy={account.refreshing}
@@ -111,7 +116,7 @@ export function AccountMenu({
                 {account.refreshError}
               </p>
             )}
-            <Button className="account-sheet-sign-out" variant="ghost" onClick={account.signOut}>
+            <Button className="account-sheet-action" variant="ghost" onClick={account.signOut}>
               <LogOut aria-hidden="true" />
               <span>Sign out</span>
             </Button>

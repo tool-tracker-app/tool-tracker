@@ -10,6 +10,7 @@
   border-bottom: var(--border-width) solid var(--border);
   display: flex;
   justify-content: space-between;
+  gap: var(--space-20);
   min-height: var(--header-height-sm);
   padding: 0 var(--pad-header-x);
   position: sticky;
@@ -323,18 +324,21 @@
   z-index: var(--z-nav);
 }
 @media (max-width: 920px) {
-  /* Below the tablet breakpoint the tab bar's Menu holds the company and account, so pages start
-     at the top of the screen instead of under a header that repeats them. */
+  /* Account actions move to Menu. Keep the current workspace visible. */
   .experience .app-header {
+    min-height: calc(var(--worker-header-height) + env(safe-area-inset-top));
+    padding: env(safe-area-inset-top) max(var(--space-16), env(safe-area-inset-right)) 0
+      max(var(--space-16), env(safe-area-inset-left));
+  }
+  .experience .desktop-header-account {
     display: none;
   }
   .experience .shell-body {
     grid-template-columns: 1fr;
-    height: 100dvh;
+    height: calc(100dvh - var(--worker-header-height) - env(safe-area-inset-top));
   }
   .experience .shell-main {
     padding-bottom: calc(var(--tab-bar-height) + env(safe-area-inset-bottom));
-    padding-top: env(safe-area-inset-top);
   }
   .experience .side-nav {
     display: none;

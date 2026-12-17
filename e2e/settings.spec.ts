@@ -29,6 +29,9 @@ for (const access of roles)
     });
     const actor = access.company ? page : await context.newPage();
     const errors: string[] = [];
+    actor.on('request', (request) => {
+      if (new URL(request.url()).pathname.includes('/procore')) errors.push('Unexpected Procore request');
+    });
     actor.on('pageerror', (error) => errors.push(error.message));
     actor.on('response', (response) => {
       if (response.url().includes('/api/') && response.status() >= 400)
@@ -39,6 +42,7 @@ for (const access of roles)
       const custody = await (await page.request.get(`${fixture.base}/tools/${fixture.asset.id}/custody`)).json();
       await actor.goto('/app/settings');
       await expect(actor.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
+      await expect(actor.getByText(/procore/i)).toHaveCount(0);
       await expect(actor.getByRole('button', { name: 'Reset workspace data', exact: true })).toHaveCount(0);
       const company = actor.getByRole('region', { name: 'Company profile', exact: true });
       // Settings forms offer Save only once a value differs from what was saved.

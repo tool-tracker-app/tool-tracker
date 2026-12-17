@@ -381,7 +381,7 @@
   --size-async-error: 20vh;
   --size-nav-drawer: 82vw;
   --size-account-sheet: 92vw;
-  --pad-header-x: clamp(16px, 4vw, 56px);
+  --pad-header-x: calc(var(--space-14) + var(--space-12));
   --pad-page-y: clamp(26px, 5vw, 64px);
   --pad-page-x: clamp(16px, 4vw, 56px);
   --pad-page-bottom: 80px;

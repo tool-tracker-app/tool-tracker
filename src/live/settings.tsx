@@ -1,5 +1,4 @@
 import { ErrorState, LoadingState, PageHeading } from './kit';
-import { ProcoreSettings } from './procore-settings';
 import { CompanyProfile, ParticipationSettings, RegistrationSettings } from './settings-controls';
 import { useSettingsPageState } from './settings-state';
 
@@ -15,7 +14,6 @@ export function SettingsPage() {
       <CompanyProfile state={state} />
       <RegistrationSettings state={state} />
       <ParticipationSettings state={state} />
-      <ProcoreSettings />
     </div>
   );
 }

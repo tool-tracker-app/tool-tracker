@@ -157,6 +157,75 @@ test('signup separates joining a team from starting a company', async ({ page, b
   await visitorContext.close();
 });
 
+test('submitting a signup keeps the open crop and shows company branding on phones and desktops', async ({ page }) => {
+  const unique = crypto.randomUUID().slice(0, 8);
+  const name = `Sample Electric ${unique}`;
+  await page.goto('/signup?as=company');
+  await page.locator('input[type="file"]').setInputFiles('e2e/fixtures/hammer-drill.jpg');
+  const width = page.getByRole('slider', { name: 'Width' });
+  await width.press('End');
+  await expect(width).toHaveValue('4');
+  await signup(page, `branding-${unique}@example.com`, 'Company Owner', name);
+  const preview = page.getByRole('img', { name: 'Company logo preview' });
+  await expect(preview).toBeVisible();
+  await expect.poll(() => preview.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(896);
+  // Changing the crop during company setup should work without a second confirmation too.
+  await page.getByRole('button', { name: 'Adjust', exact: true }).click();
+  await page.getByRole('button', { name: 'Square', exact: true }).click();
+  await page.getByRole('button', { name: 'Create company', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Queue', exact: true })).toBeVisible();
+  const header = page.getByRole('banner');
+  const image = header.locator('img.company-logo');
+  await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(224);
+  const navIcon = page.getByRole('link', { name: 'Queue', exact: true }).locator('svg');
+  expect((await image.boundingBox())!.x).toBe((await navIcon.boundingBox())!.x);
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(image).toBeVisible();
+    await expect(header.getByText(name)).toBeVisible();
+    expect(await header.getByText(name).evaluate((el) => el.clientWidth)).toBeGreaterThan(40);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+  await page.reload();
+  await expect(image).toBeVisible();
+});
+
+test('desktop account actions align and Checkout filters fit the screen', async ({ page }) => {
+  await ownedCompany(page);
+  await page.setViewportSize({ width: 1920, height: 908 });
+  await page.goto('/app');
+  await page.getByRole('button', { name: 'Open account menu' }).click();
+  const account = page.getByRole('dialog');
+  const actions = [
+    account.getByRole('link', { name: 'Open settings' }),
+    ...['Change password', 'Refresh access', 'Sign out'].map((name) =>
+      account.getByRole('button', { name, exact: true }),
+    ),
+  ];
+  const positions = await Promise.all(
+    actions.map((action) =>
+      action.evaluate((el) =>
+        ['svg', 'span'].map((selector) => Math.round(el.querySelector(selector)!.getBoundingClientRect().left)),
+      ),
+    ),
+  );
+  for (const position of positions) expect(position).toEqual(positions[3]);
+  await page.keyboard.press('Escape');
+  await page.getByRole('link', { name: 'Checkout', exact: true }).click();
+  const filters = page.getByRole('dialog', { name: 'Catalog filters' });
+  await expect(filters).toBeVisible();
+  const box = (await filters.boundingBox())!;
+  expect(box.width).toBeLessThanOrEqual(560);
+  expect(box.x + box.width / 2).toBeCloseTo(960, 0);
+  expect(box.y + box.height / 2).toBeCloseTo(454, 0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobile = (await filters.boundingBox())!;
+  expect(mobile.width).toBe(390);
+  expect(mobile.y + mobile.height).toBeCloseTo(844, 0);
+  await filters.getByRole('button', { name: 'Done' }).click();
+  await expect(filters).toHaveCount(0);
+});
+
 test('a signup code starts a company with its logo and hands ownership to a named owner', async ({ page, browser }) => {
   const unique = crypto.randomUUID().slice(0, 8);
   const founder = `founder-${unique}@example.com`;

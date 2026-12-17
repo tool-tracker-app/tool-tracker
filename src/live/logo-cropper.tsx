@@ -1,4 +1,14 @@
-import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
+import {
+  useEffect,
+  useId,
+  useImperativeHandle,
+  type Ref,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent,
+} from 'react';
 import { Button } from './kit';
 import {
   clampCrop,
@@ -60,10 +70,12 @@ async function render({ image, width, height }: Loaded, crop: Crop) {
 /** Choose a logo's shape, size and position for its fixed-height slots, then save it at a fixed height. */
 export function LogoCropper({
   source,
+  renderCrop,
   onCancel,
   onDone,
 }: {
   source: string;
+  renderCrop: Ref<() => Promise<File>>;
   onCancel: () => void;
   onDone: (file: File) => void;
 }) {
@@ -83,12 +95,21 @@ export function LogoCropper({
     image.onerror = () => setError('This image could not be opened. Try another file.');
     image.src = source;
   }, [source]);
+  useImperativeHandle(renderCrop, () => async () => {
+    if (!loaded) throw new Error(error || 'Wait for the logo preview to load and try again.');
+    return render(loaded, crop);
+  });
   if (!loaded)
-    return error ? (
-      <p className="auth-hint" role="alert">
-        {error}
-      </p>
-    ) : null;
+    return (
+      <div>
+        <p className="auth-hint" role={error ? 'alert' : 'status'}>
+          {error || 'Loading logo…'}
+        </p>
+        <Button type="button" variant="ghost" onClick={onCancel}>
+          Cancel
+        </Button>
+      </div>
+    );
   const { width, height } = loaded;
   const update = (next: Crop) => setCrop(clampCrop(next, width, height));
   function start(event: PointerEvent<HTMLSpanElement>) {
